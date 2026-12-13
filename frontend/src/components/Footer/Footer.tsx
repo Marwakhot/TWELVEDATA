@@ -1,10 +1,11 @@
-import { IconArrowRight } from '@tabler/icons-react';
+import { IconArrowRight, IconRoute } from '@tabler/icons-react';
 import { navigate } from '../../lib/router';
 import { friendlyWhen, utcOffsetLabel } from '../../lib/time';
 import { assetClassOf } from '../../shared/analysis/assets';
 import type { AssetClass } from '../../shared/types';
 import { useMarket } from '../../store/useMarket';
 import { usePractice } from '../../store/usePractice';
+import { useUi } from '../../store/useUi';
 
 const CLOSED_LABEL: Record<AssetClass, string> = {
   crypto: 'Crypto markets are',
@@ -21,6 +22,7 @@ export function Footer() {
   const feed = useMarket((s) => s.feed);
   const feedDetail = useMarket((s) => s.feedDetail);
   const practicing = usePractice((s) => s.active);
+  const setTourOpen = useUi((s) => s.setTourOpen);
   const cls = assetClassOf(symbol);
 
   let message: string | null = null;
@@ -41,6 +43,9 @@ export function Footer() {
           </span>
         )}
       </div>
+      <button type="button" className="footer-tour" onClick={() => setTourOpen(true)}>
+        <IconRoute size={14} aria-hidden="true" /> Take the tour
+      </button>
       <a
         href="/agents"
         className="footer-agents"

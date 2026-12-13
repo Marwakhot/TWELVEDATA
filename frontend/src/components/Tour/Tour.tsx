@@ -8,8 +8,10 @@ import { IconArrowLeft, IconArrowRight, IconCheck, IconX } from '@tabler/icons-r
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { navigate, useRoute } from '../../lib/router';
 import { save } from '../../lib/storage';
+import { useMarket } from '../../store/useMarket';
 import { useUi } from '../../store/useUi';
 import { TOUR_STEPS, type Placement, type TourStep } from './steps';
+import { TourLive } from './TourLive';
 
 export const TOUR_DONE_KEY = 'plainchart.tour-done.v1';
 
@@ -26,6 +28,11 @@ const EDGE = 12; // min distance from the viewport edge
 const RADIUS = 18;
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/** Is the app on this page (path or hash routing)? */
+function onPath(path: string): boolean {
+  return window.location.pathname.endsWith(path) || window.location.hash === `#${path}`;
+}
 
 function findTarget(step: TourStep | undefined): HTMLElement | null {
   if (!step?.target) return null;
@@ -106,12 +113,16 @@ export function Tour() {
   const anim = useRef<Box>(centreBox());
   const stepRef = useRef<TourStep | undefined>(undefined);
   const returnFocus = useRef<Element | null>(document.activeElement);
+  /** The tour changes market, timeframe and mode to show them working; put them back afterwards. */
+  const before = useRef((({ symbol, tf, mode }) => ({ symbol, tf, mode }))(useMarket.getState()));
+  /** +1 going forward, -1 going back: the way to skip a step whose target never appears. */
+  const dir = useRef(1);
 
   const step = steps?.[i];
   stepRef.current = step;
   const last = !!steps && i === steps.length - 1;
 
-  // 1. The tour is about the Charts view: go there, wait for it, then keep only steps whose target exists.
+  // 1. Start on the Charts view: go there and wait for it. Steps move between pages themselves.
   useEffect(() => {
     if (route !== 'app') navigate('/app');
     let tries = 0;
@@ -119,7 +130,7 @@ export function Tour() {
       tries++;
       if (document.querySelector('.chart-col') || tries > 40) {
         clearInterval(t);
-        setSteps(TOUR_STEPS.filter((s) => !s.target || findTarget(s)));
+        setSteps(TOUR_STEPS);
       }
     }, 50);
     return () => clearInterval(t);
@@ -130,6 +141,12 @@ export function Tour() {
   const close = useCallback(
     (done: boolean) => {
       if (done) save(TOUR_DONE_KEY, true);
+      const m = useMarket.getState();
+      const b = before.current;
+      if (m.symbol !== b.symbol) m.setSymbol(b.symbol);
+      if (m.tf !== b.tf) m.setTf(b.tf);
+      if (m.mode !== b.mode) m.setMode(b.mode);
+      if (!onPath('/app')) navigate('/app');
       setLeaving(true);
       window.setTimeout(
         () => {
@@ -141,19 +158,54 @@ export function Tour() {
     },
     [setTourOpen],
   );
-  const next = useCallback(() => (last ? close(true) : setI((n) => n + 1)), [last, close]);
-  const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
+  const next = useCallback(() => {
+    dir.current = 1;
+    if (last) close(true);
+    else setI((n) => n + 1);
+  }, [last, close]);
+  const back = useCallback(() => {
+    dir.current = -1;
+    setI((n) => Math.max(0, n - 1));
+  }, []);
 
-  // 2. On each step: bring the target into view and focus the main button.
+  // 2. On each step: go to its page, run its live example, wait for the target to appear, bring it
+  //    into view. A target that never appears (feature switched off on this server) skips the step.
   useEffect(() => {
-    if (!step) return;
-    const el = findTarget(step);
-    if (el) {
-      const r = el.getBoundingClientRect();
-      if (r.top < 70 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
-    }
+    if (!step || !steps) return;
+    let cancelled = false;
+    let cleanup: (() => void) | void;
+    if (step.route && !onPath(step.route)) navigate(step.route);
     nextRef.current?.focus({ preventScroll: true });
-  }, [step]);
+    void (async () => {
+      await new Promise((r) => setTimeout(r, 60)); // let the page render first
+      if (cancelled) return;
+      try {
+        const c = await step.run?.();
+        if (cancelled) c?.();
+        else cleanup = c;
+      } catch {
+        // The live example failed; the readout in the card says what's missing.
+      }
+    })();
+    const started = Date.now();
+    const poll = setInterval(() => {
+      if (!step.target) return clearInterval(poll);
+      const el = findTarget(step);
+      if (el) {
+        clearInterval(poll);
+        const r = el.getBoundingClientRect();
+        if (r.top < 70 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      } else if (Date.now() - started > 8000) {
+        clearInterval(poll);
+        setI((n) => Math.min(steps.length - 1, Math.max(0, n + dir.current)));
+      }
+    }, 100);
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+      cleanup?.();
+    };
+  }, [step, steps]);
 
   // 3. The frame loop: measure, ease, paint.
   useLayoutEffect(() => {
@@ -255,6 +307,7 @@ export function Tour() {
           <div className="tour-content" key={step.id}>
             <h2 id="tour-title">{step.title}</h2>
             <p id="tour-body">{step.body}</p>
+            {step.live && <TourLive kind={step.live} />}
             {step.keys && (
               <div className="tour-keys">
                 {step.keys.split('  ·  ').map((k) => (
