@@ -14,7 +14,7 @@ import { usePractice } from '../../store/usePractice';
 import { useScenario } from '../../store/useScenario';
 
 export type Placement = 'auto' | 'top' | 'bottom' | 'left' | 'right';
-export type TourRoute = '/home' | '/app' | '/practice' | '/scenario' | '/dev';
+export type TourRoute = '/home' | '/app' | '/practice' | '/scenario';
 /** Which live readout the card shows under the text. */
 export type LiveKind = 'price' | 'levels' | 'summary' | 'userdraw' | 'drawing' | 'practice' | 'scenario';
 type Cleanup = () => void;
@@ -345,27 +345,6 @@ async function scenarioRun(signal: AbortSignal) {
   }
 }
 
-/** Dev: the features board, a broken feed, and the event log. One action per Next. */
-async function devTour(signal: AbortSignal) {
-  const sma = await waitFor(() => buttonWithText('.dev-controls', 'SMA 20'), 8000, signal);
-  if (!sma) return;
-  spot('.dev-controls', 'The features board. Next turns on SMA 20.');
-  await waitNext(signal);
-  sma.click();
-  spot('.dev-chart-card', 'SMA 20 is on the chart.');
-  await waitNext(signal);
-  spot('.dev-controls', 'Next makes the feed miss 6 bars.');
-  await waitNext(signal);
-  $<HTMLButtonElement>('.dev-controls button[title*="misses 6 bars"]')?.click();
-  spot('.dev-chart-card', 'The gap is found and shaded.');
-  await waitNext(signal);
-  spot('.dev-controls', 'Next sends bad data.');
-  await waitNext(signal);
-  $<HTMLButtonElement>('.dev-controls button[title*="NaN"]')?.click();
-  await sleep(500, signal);
-  spot('.dev-log-card', 'The event log: bad data rejected.');
-}
-
 // ---------------------------------------------------------------- the steps
 
 export const TOUR_STEPS: TourStep[] = [
@@ -491,15 +470,6 @@ export const TOUR_STEPS: TourStep[] = [
     title: 'Command bar',
     body: 'Jump anywhere in a few keys.',
     keys: 'Ctrl K  ·  ⌘K',
-    placement: 'bottom',
-  },
-  {
-    id: 'dev',
-    route: '/dev',
-    target: '.dev-controls',
-    run: devTour,
-    title: 'Dev: engine stress test',
-    body: 'A test feed we break on purpose.',
     placement: 'bottom',
   },
   {

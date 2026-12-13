@@ -1,4 +1,4 @@
-import { IconChartAreaLine, IconCode, IconTool, IconFlask, IconHome2, IconTarget } from '@tabler/icons-react';
+import { IconChartAreaLine, IconCode, IconFlask, IconHome2, IconTarget } from '@tabler/icons-react';
 import type { MouseEvent } from 'react';
 import { navigate, useRoute, type Path } from '../../lib/router';
 
@@ -8,7 +8,6 @@ const ITEMS: { to: Path; label: string; icon: typeof IconFlask; title?: string }
   { to: '/practice', label: 'Practice', icon: IconTarget },
   { to: '/scenario', label: 'Scenario Lab', icon: IconFlask },
   { to: '/agents', label: 'For agents', icon: IconCode },
-  { to: '/dev', label: 'Dev', icon: IconTool, title: 'Just for dev purposes' },
 ];
 
 /** Floating dark pill that switches between the app's main views. */
