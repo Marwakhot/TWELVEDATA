@@ -82,7 +82,7 @@ const ENDPOINTS: { method: string; path: string; desc: string; curl: string }[] 
   },
 ];
 
-const MCP_SNIPPET = JSON.stringify({ mcpServers: { plainchart: { type: 'http', url: `${API_URL}/mcp` } } }, null, 2);
+const MCP_SNIPPET = JSON.stringify({ mcpServers: { openbell: { type: 'http', url: `${API_URL}/mcp` } } }, null, 2);
 
 /** Level lines on the mini chart (agent levels dashed purple with a 🤖 tag). */
 class LevelLines implements Overlay {

@@ -16,6 +16,11 @@ export function AskBox() {
   const askedAs = useScenario((s) => s.askedAs);
   const checkAsk = useScenario((s) => s.checkAsk);
   const ask = useScenario((s) => s.ask);
+  const hasResult = useScenario((s) => !!s.result);
+  const explanation = useScenario((s) => s.explanation);
+  const explaining = useScenario((s) => s.explaining);
+  const explainError = useScenario((s) => s.explainError);
+  const explain = useScenario((s) => s.explain);
   const [text, setText] = useState('');
 
   useEffect(() => {
@@ -30,7 +35,9 @@ export function AskBox() {
         className="scn-ask-row"
         onSubmit={(e) => {
           e.preventDefault();
-          void ask(text);
+          void ask(text).then(() => {
+            if (!useScenario.getState().askError) setText('');
+          });
         }}
       >
         <IconSparkles size={18} aria-hidden="true" className="scn-ask-ico" />
@@ -40,7 +47,7 @@ export function AskBox() {
         <input
           id="scn-ask-in"
           className="scn-ask-in"
-          placeholder={`Try: "${EXAMPLES[0]}"`}
+          placeholder={askedAs.length ? 'Follow up, e.g. "now make it 2 weeks" or "what about Solana?"' : `Try: "${EXAMPLES[0]}"`}
           value={text}
           maxLength={500}
           onChange={(e) => setText(e.target.value)}
@@ -74,6 +81,31 @@ export function AskBox() {
         <div className="error-line" role="alert">
           {askError}
         </div>
+      )}
+      {hasResult && (explanation || explaining || explainError) ? (
+        <div className="scn-ask-explain" aria-live="polite">
+          <span className="field-lbl">
+            <IconSparkles size={12} aria-hidden="true" /> In plain words
+          </span>
+          {explaining ? (
+            <p className="scn-ask-explain-txt muted">Writing an explanation…</p>
+          ) : explanation ? (
+            <p className="scn-ask-explain-txt">{explanation}</p>
+          ) : (
+            <div className="error-line" role="alert">
+              {explainError}
+            </div>
+          )}
+          <span className="hint">Written by AI from the simulation's numbers. Not financial advice.</span>
+        </div>
+      ) : (
+        hasResult && (
+          <div className="scn-ask-as">
+            <button type="button" className="chip" onClick={() => void explain()}>
+              <IconSparkles size={13} aria-hidden="true" /> Explain this result
+            </button>
+          </div>
+        )
       )}
     </section>
   );

@@ -54,12 +54,17 @@ interface ScenarioState {
   askError: string | null;
   /** What the last sentence was read as, e.g. ["Ethereum", "AED 5,000", "1 month"]. */
   askedAs: string[];
+  /** AI reading of the current result; cleared whenever a new result arrives. */
+  explanation: string | null;
+  explaining: boolean;
+  explainError: string | null;
   set: (patch: Partial<Pick<ScenarioState, Editable>>) => void;
   submit: (opts?: { quiet?: boolean }) => Promise<void>;
   tryExample: () => void;
   clear: () => void;
   checkAsk: () => Promise<void>;
   ask: (text: string) => Promise<void>;
+  explain: () => Promise<void>;
 }
 
 let runId = 0;
@@ -85,6 +90,9 @@ export const useScenario = create<ScenarioState>((set, get) => ({
   asking: false,
   askError: null,
   askedAs: [],
+  explanation: null,
+  explaining: false,
+  explainError: null,
 
   set: (patch) => set({ ...patch, ...(patch.amount !== undefined ? { amountError: null } : {}) }),
 
@@ -118,6 +126,8 @@ export const useScenario = create<ScenarioState>((set, get) => ({
         loading: false,
         result,
         seed: result.seed,
+        explanation: null,
+        explainError: null,
         revealId: opts?.quiet && st.result ? st.revealId : st.revealId + 1,
       }));
       // Same seed on the server so live updates change with the market, not with random noise.
@@ -146,7 +156,22 @@ export const useScenario = create<ScenarioState>((set, get) => ({
     if (!text.trim() || get().asking) return;
     set({ asking: true, askError: null });
     try {
-      const { params: p, unmatchedAsset } = await api.askScenario(text.trim());
+      const cur = get();
+      const amountNow = Number(String(cur.amount).replace(/,/g, ''));
+      // Once there is a result, a sentence is a follow-up on what's on screen.
+      const current =
+        cur.result && amountNow > 0
+          ? {
+              symbol: cur.symbol ?? useMarket.getState().symbol,
+              amount: amountNow,
+              currency: cur.currency,
+              horizon: cur.horizon,
+              stopLossPct: cur.stopLossOn ? Number(cur.stopLossPct) || null : null,
+              takeProfitPct: cur.takeProfitOn ? Number(cur.takeProfitPct) || null : null,
+              volatility: cur.volatility,
+            }
+          : undefined;
+      const { params: p, unmatchedAsset } = await api.askScenario(text.trim(), current);
       const patch: Partial<ScenarioState> = {};
       const chips: string[] = [];
       if (p.symbol) {
@@ -162,11 +187,17 @@ export const useScenario = create<ScenarioState>((set, get) => ({
         patch.horizon = p.horizon;
         chips.push(HORIZONS.find((h) => h.value === p.horizon)?.label ?? p.horizon);
       }
-      if (p.stopLossPct != null) {
+      if (p.stopLossPct === 0) {
+        patch.stopLossOn = false;
+        chips.push('no safety rule');
+      } else if (p.stopLossPct != null) {
         Object.assign(patch, { stopLossOn: true, stopLossPct: String(p.stopLossPct) });
         chips.push(`sell at −${p.stopLossPct}%`);
       }
-      if (p.takeProfitPct != null) {
+      if (p.takeProfitPct === 0) {
+        patch.takeProfitOn = false;
+        chips.push('no take-profit');
+      } else if (p.takeProfitPct != null) {
         Object.assign(patch, { takeProfitOn: true, takeProfitPct: String(p.takeProfitPct) });
         chips.push(`take profit at +${p.takeProfitPct}%`);
       }
@@ -183,8 +214,35 @@ export const useScenario = create<ScenarioState>((set, get) => ({
         askError: unmatchedAsset ? `Couldn't find "${unmatchedAsset}", so the asset wasn't changed.` : null,
       });
       await get().submit();
+      if (get().result && !get().error) void get().explain();
     } catch (e) {
       set({ asking: false, askError: friendlyError(e, "Couldn't read that. Try again.") });
+    }
+  },
+
+  explain: async () => {
+    const r = get().result;
+    if (!r || get().explaining) return;
+    set({ explaining: true, explainError: null });
+    try {
+      const o = r.outcomes;
+      const { text } = await api.explainScenario({
+        symbol: r.input.symbol,
+        amount: r.input.amount,
+        currency: r.input.currency,
+        horizon: r.input.horizon,
+        ...(r.input.stopLossPct != null ? { stopLossPct: r.input.stopLossPct } : {}),
+        ...(r.input.takeProfitPct != null ? { takeProfitPct: r.input.takeProfitPct } : {}),
+        outcomes: { p5: o.p5, p25: o.p25, p50: o.p50, p75: o.p75, p95: o.p95, probProfit: o.probProfit, probLoss: o.probLoss },
+        ...(r.stopLoss ? { stopLossHit: r.stopLoss.hitProbability } : {}),
+        ...(r.takeProfit ? { takeProfitHit: r.takeProfit.hitProbability } : {}),
+      });
+      // Only keep it if the result on screen is still the one we explained.
+      const now = get().result;
+      if (now && now.seed === r.seed && JSON.stringify(now.input) === JSON.stringify(r.input)) set({ explaining: false, explanation: text });
+      else set({ explaining: false });
+    } catch (e) {
+      set({ explaining: false, explainError: friendlyError(e, "Couldn't write an explanation. Try again.") });
     }
   },
 

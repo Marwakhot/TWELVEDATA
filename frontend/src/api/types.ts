@@ -103,6 +103,30 @@ export interface AskResult {
   unmatchedAsset?: string;
 }
 
+/** The form as it is now, sent with follow-ups. */
+export interface AskCurrent {
+  symbol: string;
+  amount: number;
+  currency: string;
+  horizon: Horizon;
+  stopLossPct: number | null;
+  takeProfitPct: number | null;
+  volatility: number;
+}
+
+/** Numbers of a result, for POST /api/scenario/explain. */
+export interface ExplainBody {
+  symbol: string;
+  amount: number;
+  currency: string;
+  horizon: Horizon;
+  stopLossPct?: number;
+  takeProfitPct?: number;
+  outcomes: { p5: number; p25: number; p50: number; p75: number; p95: number; probProfit: number; probLoss: number };
+  stopLossHit?: number;
+  takeProfitHit?: number;
+}
+
 export interface ScenarioParams {
   symbol: string;
   amount: number;

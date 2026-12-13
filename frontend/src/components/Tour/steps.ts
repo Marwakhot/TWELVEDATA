@@ -19,7 +19,7 @@ export interface TourStep {
 export const TOUR_STEPS: TourStep[] = [
   {
     id: 'welcome',
-    title: 'Welcome to Plainchart',
+    title: 'Welcome to Openbell',
     body: 'Live market charts that explain themselves. This quick tour shows you around. It takes about a minute, and you can leave at any time.',
   },
   {

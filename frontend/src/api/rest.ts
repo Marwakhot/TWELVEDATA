@@ -4,7 +4,9 @@ import { urlSymbol } from '../lib/format';
 import type { Drawing, DrawingAuthor, DrawingKind, DrawingPoint, Timeframe } from '../shared/types';
 import type {
   Alert,
+  AskCurrent,
   AskResult,
+  ExplainBody,
   CandlePage,
   ChartSummary,
   Explanation,
@@ -85,7 +87,8 @@ export const api = {
 
   scenario: (params: ScenarioParams) => request<ScenarioResult>('/api/scenario', { method: 'POST', json: params }),
   askEnabled: () => request<{ enabled: boolean }>('/api/scenario/ask'),
-  askScenario: (text: string) => request<AskResult>('/api/scenario/ask', { method: 'POST', json: { text } }),
+  askScenario: (text: string, current?: AskCurrent) => request<AskResult>('/api/scenario/ask', { method: 'POST', json: { text, current } }),
+  explainScenario: (body: ExplainBody) => request<{ text: string }>('/api/scenario/explain', { method: 'POST', json: body }),
 
   createDrawing: (d: { symbol: string; kind: DrawingKind; points: DrawingPoint[]; text?: string; author: DrawingAuthor }) =>
     request<{ drawing: Drawing; headline: string }>('/api/drawings', { method: 'POST', json: d }),

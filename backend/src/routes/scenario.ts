@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context.js';
-import { AskSchema } from '../market/ScenarioAsk.js';
+import { AskSchema, ExplainSchema } from '../market/ScenarioAsk.js';
 import { ScenarioSchema } from '../schemas.js';
 import { respond } from './helpers.js';
 
@@ -18,7 +18,11 @@ export async function scenarioRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // A sentence → scenario settings (via an LLM). Returns settings only; the client runs /api/scenario.
   app.post('/api/scenario/ask', { config: { rateLimit: { max: ctx.config.ASK_RATE_PER_MIN, timeWindow: 60_000 } } }, async (req) => {
-    const { text } = AskSchema.parse(req.body);
-    return ctx.ask.parse(text);
+    return ctx.ask.parse(AskSchema.parse(req.body));
+  });
+
+  // A finished result's numbers → 2-3 plain sentences (via the same LLM). Numbers only in, text out.
+  app.post('/api/scenario/explain', { config: { rateLimit: { max: ctx.config.ASK_RATE_PER_MIN, timeWindow: 60_000 } } }, async (req) => {
+    return ctx.ask.explain(ExplainSchema.parse(req.body));
   });
 }

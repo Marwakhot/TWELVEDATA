@@ -1,4 +1,4 @@
-/* Plainchart "soft glass" layer, loaded after theme.css.
+/* Openbell "soft glass" layer, loaded after theme.css.
    Warm paper background with drifting colour, frosted cards with big radii, ink-black controls,
    small spaced-out capitals for labels, and cards that rise in one after another. */
 
@@ -863,8 +863,39 @@ body {
   align-items: center;
   gap: 6px;
 }
+.scn-ask-as .field-lbl {
+  margin-right: 4px;
+}
+/* chips here are spans as well as buttons: centre their text the same way */
+.scn-ask-as .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1;
+}
 .scn-ask-as .hint {
-  margin-left: 4px;
+  margin: 0 0 0 4px;
+  line-height: 1;
+}
+.scn-ask-explain {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.scn-ask-explain .field-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.scn-ask-explain-txt {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.scn-ask-explain-txt.muted {
+  color: var(--label);
 }
 @media (max-width: 640px) {
   .scn-ask-row .btn {

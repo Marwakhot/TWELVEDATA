@@ -1,4 +1,4 @@
-# Plainchart: frontend
+# Openbell: frontend
 
 Live market charts for people and agents. Vite + React 18 + TypeScript (strict) + chart-core (our own canvas chart engine in `../chart-core`, no chart library) + Zustand.
 
