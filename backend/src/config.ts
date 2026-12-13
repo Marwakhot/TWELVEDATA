@@ -52,7 +52,8 @@ const ConfigSchema = z.object({
   WARM_SYMBOLS: csv('BTC/USD,ETH/USD,SOL/USD'),
   REST_RATE_PER_MIN: z.preprocess(stripComment, z.coerce.number().positive().default(8)),
   RECORD_TICKS: z.preprocess(stripComment, bool(false)),
-  ALLOWED_ORIGINS: csv('*'),
+  // Browsers send Origin without a trailing slash or path, so "https://x.app/" would never match: normalise.
+  ALLOWED_ORIGINS: csv('*').transform((list) => list.map((o) => o.replace(/\/+$/, ''))),
   ADMIN_TOKEN: z.preprocess(stripComment, z.string().default('')),
   DEFAULT_CURRENCY: z.preprocess(stripComment, z.string().length(3).toUpperCase().default('AED')),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
