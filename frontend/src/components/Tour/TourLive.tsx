@@ -162,26 +162,6 @@ function Scenario() {
   );
 }
 
-function Ask() {
-  const enabled = useScenario((s) => s.askEnabled);
-  const asking = useScenario((s) => s.asking);
-  const askedAs = useScenario((s) => s.askedAs);
-  const explanation = useScenario((s) => s.explanation);
-  const explaining = useScenario((s) => s.explaining);
-  const askError = useScenario((s) => s.askError);
-  if (enabled === false) return null;
-  if (askError) return <Row>{askError}</Row>;
-  if (asking || !askedAs.length) return <Row waiting>Reading the sentence…</Row>;
-  return (
-    <Row>
-      <span>
-        Read as <strong>{askedAs.join(' · ')}</strong>
-        {explaining ? ' · writing an explanation…' : explanation ? <em className="tour-live-quote"> “{explanation}”</em> : ''}
-      </span>
-    </Row>
-  );
-}
-
 export function TourLive({ kind }: { kind: LiveKind }) {
   switch (kind) {
     case 'price':
@@ -198,7 +178,5 @@ export function TourLive({ kind }: { kind: LiveKind }) {
       return <Practice />;
     case 'scenario':
       return <Scenario />;
-    case 'ask':
-      return <Ask />;
   }
 }

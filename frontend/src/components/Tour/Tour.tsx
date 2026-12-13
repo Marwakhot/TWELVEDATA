@@ -6,11 +6,11 @@
 // glides between steps and follows the target through scrolling, resizing and layout animations.
 import { IconArrowLeft, IconArrowRight, IconCheck, IconX } from '@tabler/icons-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { navigate, useRoute } from '../../lib/router';
+import { navigate } from '../../lib/router';
 import { save } from '../../lib/storage';
 import { useMarket } from '../../store/useMarket';
 import { useUi } from '../../store/useUi';
-import { TOUR_STEPS, type Placement, type TourStep } from './steps';
+import { TOUR_STEPS, useTourState, type Placement, type TourStep } from './steps';
 import { TourLive } from './TourLive';
 
 export const TOUR_DONE_KEY = 'plainchart.tour-done.v1';
@@ -35,8 +35,19 @@ function onPath(path: string): boolean {
 }
 
 function findTarget(step: TourStep | undefined): HTMLElement | null {
-  if (!step?.target) return null;
-  for (const sel of step.target.split(',')) {
+  return findEl(step?.target);
+}
+
+/** What to spotlight right now: wherever the running example pointed, else the step's own target. */
+function currentTarget(step: TourStep | undefined): HTMLElement | null {
+  const focus = useTourState.getState().focus;
+  return (focus && findEl(focus)) || findTarget(step);
+}
+
+function findEl(target: string | HTMLElement | null | undefined): HTMLElement | null {
+  if (!target) return null;
+  if (typeof target !== 'string') return target.isConnected && target.getBoundingClientRect().width > 0 ? target : null;
+  for (const sel of target.split(',')) {
     const el = document.querySelector<HTMLElement>(sel.trim());
     if (!el) continue;
     const r = el.getBoundingClientRect();
@@ -100,7 +111,6 @@ function placeCard(b: Box, cw: number, ch: number, pref: Placement, centred: boo
 
 export function Tour() {
   const setTourOpen = useUi((s) => s.setTourOpen);
-  const route = useRoute();
   const [steps, setSteps] = useState<TourStep[] | null>(null);
   const [i, setI] = useState(0);
   const [leaving, setLeaving] = useState(false);
@@ -119,21 +129,14 @@ export function Tour() {
   const dir = useRef(1);
 
   const step = steps?.[i];
+  const caption = useTourState((st) => st.caption);
   stepRef.current = step;
   const last = !!steps && i === steps.length - 1;
 
-  // 1. Start on the Charts view: go there and wait for it. Steps move between pages themselves.
+  // 1. Load the steps. Each step goes to its own page (the first one is Home).
   useEffect(() => {
-    if (route !== 'app') navigate('/app');
-    let tries = 0;
-    const t = setInterval(() => {
-      tries++;
-      if (document.querySelector('.chart-col') || tries > 40) {
-        clearInterval(t);
-        setSteps(TOUR_STEPS);
-      }
-    }, 50);
-    return () => clearInterval(t);
+    const t = setTimeout(() => setSteps(TOUR_STEPS), 30);
+    return () => clearTimeout(t);
     // Only on open: later route changes are blocked by the overlay anyway.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -147,6 +150,7 @@ export function Tour() {
       if (m.tf !== b.tf) m.setTf(b.tf);
       if (m.mode !== b.mode) m.setMode(b.mode);
       if (!onPath('/app')) navigate('/app');
+      useTourState.setState({ focus: null, caption: null, drawnId: null });
       setLeaving(true);
       window.setTimeout(
         () => {
@@ -174,17 +178,19 @@ export function Tour() {
     if (!step || !steps) return;
     let cancelled = false;
     let cleanup: (() => void) | void;
+    const ctl = new AbortController();
+    useTourState.setState({ focus: null, caption: null, drawnId: null });
     if (step.route && !onPath(step.route)) navigate(step.route);
     nextRef.current?.focus({ preventScroll: true });
     void (async () => {
-      await new Promise((r) => setTimeout(r, 60)); // let the page render first
+      await new Promise((r) => setTimeout(r, 120)); // let the page render first
       if (cancelled) return;
       try {
-        const c = await step.run?.();
+        const c = await step.run?.(ctl.signal);
         if (cancelled) c?.();
         else cleanup = c;
       } catch {
-        // The live example failed; the readout in the card says what's missing.
+        // Aborted because the step closed, or the live example failed; the card's readout says what's missing.
       }
     })();
     const started = Date.now();
@@ -202,6 +208,7 @@ export function Tour() {
     }, 100);
     return () => {
       cancelled = true;
+      ctl.abort();
       clearInterval(poll);
       cleanup?.();
     };
@@ -216,7 +223,7 @@ export function Tour() {
       const dt = Math.min(64, now - prev);
       prev = now;
       const s = stepRef.current;
-      const el = findTarget(s);
+      const el = currentTarget(s);
       const goal = boxOf(el, s?.pad ?? 8);
       const a = anim.current;
       const k = reducedMotion() ? 1 : 1 - Math.exp(-dt / 70);
@@ -307,6 +314,11 @@ export function Tour() {
           <div className="tour-content" key={step.id}>
             <h2 id="tour-title">{step.title}</h2>
             <p id="tour-body">{step.body}</p>
+            {caption && (
+              <p className="tour-caption" key={caption}>
+                {caption}
+              </p>
+            )}
             {step.live && <TourLive kind={step.live} />}
             {step.keys && (
               <div className="tour-keys">
