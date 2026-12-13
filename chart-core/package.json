@@ -30,8 +30,5 @@
     "src"
   ],
   "sideEffects": false,
-  "unpkg": "dist/chart-core.min.js",
-  "dependencies": {
-    "live-market-charts-frontend": "file:../frontend"
-  }
+  "unpkg": "dist/chart-core.min.js"
 }

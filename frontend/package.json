@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "sync-shared": "node scripts/sync-shared.mjs",
-    "build:chart": "npm --prefix ../chart-core install --no-audit --no-fund && npm --prefix ../chart-core run build"
+    "build:chart": "cd ../chart-core && npm install --no-audit --no-fund && npm run build"
   },
   "dependencies": {
     "@tabler/icons-react": "^3.31.0",
