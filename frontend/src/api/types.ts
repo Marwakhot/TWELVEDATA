@@ -89,6 +89,20 @@ export interface Explanation {
 
 export type Horizon = '1h' | '1d' | '1w' | '1m';
 
+/** Settings read from a sentence by POST /api/scenario/ask. Only the fields the sentence set. */
+export interface AskResult {
+  params: {
+    symbol?: string;
+    amount?: number;
+    currency?: string;
+    horizon?: Horizon;
+    stopLossPct?: number;
+    takeProfitPct?: number;
+    volatility?: number;
+  };
+  unmatchedAsset?: string;
+}
+
 export interface ScenarioParams {
   symbol: string;
   amount: number;

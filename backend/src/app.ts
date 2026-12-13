@@ -17,6 +17,7 @@ import { ChartService } from './market/ChartService.js';
 import { HistoryService } from './market/HistoryService.js';
 import { InsightService, analyseWithEngine } from './market/InsightService.js';
 import type { RestClient } from './market/RestClient.js';
+import { ScenarioAsk } from './market/ScenarioAsk.js';
 import { ScenarioService } from './market/ScenarioService.js';
 import { SymbolService } from './market/SymbolService.js';
 import { TwelveDataRest } from './market/TwelveDataRest.js';
@@ -102,6 +103,10 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   });
   const practice = new PracticeStore(history);
   const scenario = new ScenarioService(history, rest, config.DEFAULT_CURRENCY, log);
+  const ask = new ScenarioAsk(
+    { apiKey: config.OPENROUTER_API_KEY, model: config.OPENROUTER_MODEL, url: config.OPENROUTER_URL, publicUrl: config.PUBLIC_BASE_URL || undefined },
+    symbols,
+  );
   const chart = new ChartService({ engine, history, insight, symbols, drawings, feedFor: (s) => feed.feedFor(s) });
   const hub = new ClientHub({ bus, engine, history, insight, feed, symbols, drawings, practice, scenario, chart, log });
   const sse = new SseHub({ bus, engine, history, insight, feed, drawings, log });
@@ -114,7 +119,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   });
 
   const ctx: AppContext = {
-    config, log, bus, rest, symbols, engine, history, feed, insight, chart, scenario, drawings, alerts, practice, hub, sse,
+    config, log, bus, rest, symbols, engine, history, feed, insight, chart, scenario, ask, drawings, alerts, practice, hub, sse,
     startedAt: Date.now(),
   };
 

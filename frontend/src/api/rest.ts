@@ -4,6 +4,7 @@ import { urlSymbol } from '../lib/format';
 import type { Drawing, DrawingAuthor, DrawingKind, DrawingPoint, Timeframe } from '../shared/types';
 import type {
   Alert,
+  AskResult,
   CandlePage,
   ChartSummary,
   Explanation,
@@ -83,6 +84,8 @@ export const api = {
     request<Record<string, unknown>>(`/api/chart-state/${enc(symbol)}?tf=${tf}`, { signal }),
 
   scenario: (params: ScenarioParams) => request<ScenarioResult>('/api/scenario', { method: 'POST', json: params }),
+  askEnabled: () => request<{ enabled: boolean }>('/api/scenario/ask'),
+  askScenario: (text: string) => request<AskResult>('/api/scenario/ask', { method: 'POST', json: { text } }),
 
   createDrawing: (d: { symbol: string; kind: DrawingKind; points: DrawingPoint[]; text?: string; author: DrawingAuthor }) =>
     request<{ drawing: Drawing; headline: string }>('/api/drawings', { method: 'POST', json: d }),

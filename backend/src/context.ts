@@ -7,6 +7,7 @@ import type { ChartService } from './market/ChartService.js';
 import type { HistoryService } from './market/HistoryService.js';
 import type { InsightService } from './market/InsightService.js';
 import type { RestClient } from './market/RestClient.js';
+import type { ScenarioAsk } from './market/ScenarioAsk.js';
 import type { ScenarioService } from './market/ScenarioService.js';
 import type { SymbolService } from './market/SymbolService.js';
 import type { ClientHub } from './realtime/ClientHub.js';
@@ -28,6 +29,7 @@ export interface AppContext {
   insight: InsightService;
   chart: ChartService;
   scenario: ScenarioService;
+  ask: ScenarioAsk;
   drawings: DrawingStore;
   alerts: AlertStore;
   practice: PracticeStore;

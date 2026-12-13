@@ -824,6 +824,54 @@ body {
   color: var(--label);
   font-size: 14.5px;
 }
+/* Scenario Lab: ask in a sentence */
+.scn-ask {
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  display: grid;
+  gap: 10px;
+}
+.scn-ask-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scn-ask-ico {
+  flex: none;
+  color: var(--label);
+}
+.scn-ask-in {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+.scn-ask-in:focus {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px rgba(18, 18, 18, 0.08);
+}
+.scn-ask-as {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.scn-ask-as .hint {
+  margin-left: 4px;
+}
+@media (max-width: 640px) {
+  .scn-ask-row .btn {
+    padding-inline: 12px;
+  }
+}
+
 .scn-grid {
   display: grid;
   grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);

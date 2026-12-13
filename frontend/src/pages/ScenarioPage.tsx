@@ -9,6 +9,7 @@ import { navigate } from '../lib/router';
 import { formatMoney } from '../shared/analysis/format';
 import { useMarket } from '../store/useMarket';
 import { HORIZONS, useScenario } from '../store/useScenario';
+import { AskBox } from './scenario/AskBox';
 import { BuildCard } from './scenario/BuildCard';
 import { FanChart } from './scenario/FanChart';
 import { Histogram } from './scenario/Histogram';
@@ -72,6 +73,8 @@ export default function ScenarioPage() {
             </button>
           )}
         </header>
+
+        <AskBox />
 
         <div className="scn-grid">
           <BuildCard />

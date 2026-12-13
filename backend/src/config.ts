@@ -62,6 +62,12 @@ const ConfigSchema = z.object({
   API_RATE_PER_MIN: z.preprocess(stripComment, z.coerce.number().int().positive().default(120)),
   /** Scenario Lab runs (Monte Carlo, CPU-heavy) per minute per IP */
   SCENARIO_RATE_PER_MIN: z.preprocess(stripComment, z.coerce.number().int().positive().default(20)),
+  /** OpenRouter key for the Scenario Lab's "ask in a sentence" box. Empty = that box is switched off. */
+  OPENROUTER_API_KEY: z.preprocess(stripComment, z.string().default('')),
+  OPENROUTER_MODEL: z.preprocess(stripComment, z.string().min(1).default('anthropic/claude-haiku-4.5')),
+  OPENROUTER_URL: z.string().url().default('https://openrouter.ai/api/v1/chat/completions'),
+  /** Sentence → scenario requests per minute per IP (each one costs an LLM call). */
+  ASK_RATE_PER_MIN: z.preprocess(stripComment, z.coerce.number().int().positive().default(10)),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

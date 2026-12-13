@@ -4,6 +4,7 @@ import { api, friendlyError } from '../api/rest';
 import { socket } from '../api/socket';
 import type { Horizon, ScenarioParams, ScenarioResult } from '../api/types';
 import { DEFAULT_CURRENCY } from '../config';
+import { friendlyName } from '../lib/format';
 import { useMarket } from './useMarket';
 
 export const HORIZONS: { value: Horizon; label: string; short: string }[] = [
@@ -47,10 +48,18 @@ interface ScenarioState {
   /** bumps on each fresh result, so the dot grid animates; quiet re-runs (sliders) don't bump it */
   revealId: number;
   showOnChart: boolean;
+  /** Sentence box: null = not checked yet. */
+  askEnabled: boolean | null;
+  asking: boolean;
+  askError: string | null;
+  /** What the last sentence was read as, e.g. ["Ethereum", "AED 5,000", "1 month"]. */
+  askedAs: string[];
   set: (patch: Partial<Pick<ScenarioState, Editable>>) => void;
   submit: (opts?: { quiet?: boolean }) => Promise<void>;
   tryExample: () => void;
   clear: () => void;
+  checkAsk: () => Promise<void>;
+  ask: (text: string) => Promise<void>;
 }
 
 let runId = 0;
@@ -72,6 +81,10 @@ export const useScenario = create<ScenarioState>((set, get) => ({
   result: null,
   revealId: 0,
   showOnChart: true,
+  askEnabled: null,
+  asking: false,
+  askError: null,
+  askedAs: [],
 
   set: (patch) => set({ ...patch, ...(patch.amount !== undefined ? { amountError: null } : {}) }),
 
@@ -118,6 +131,61 @@ export const useScenario = create<ScenarioState>((set, get) => ({
   tryExample: () => {
     set({ amount: '1000', currency: 'AED', symbol: 'BTC/USD', horizon: '1w', amountError: null, error: null });
     void get().submit();
+  },
+
+  checkAsk: async () => {
+    if (get().askEnabled !== null) return;
+    try {
+      set({ askEnabled: (await api.askEnabled()).enabled });
+    } catch {
+      set({ askEnabled: false });
+    }
+  },
+
+  ask: async (text) => {
+    if (!text.trim() || get().asking) return;
+    set({ asking: true, askError: null });
+    try {
+      const { params: p, unmatchedAsset } = await api.askScenario(text.trim());
+      const patch: Partial<ScenarioState> = {};
+      const chips: string[] = [];
+      if (p.symbol) {
+        patch.symbol = p.symbol;
+        chips.push(friendlyName(p.symbol));
+      }
+      if (p.currency && CURRENCIES.includes(p.currency)) patch.currency = p.currency;
+      if (p.amount != null) {
+        patch.amount = String(p.amount);
+        chips.push(`${patch.currency ?? get().currency} ${p.amount.toLocaleString('en-US')}`);
+      }
+      if (p.horizon) {
+        patch.horizon = p.horizon;
+        chips.push(HORIZONS.find((h) => h.value === p.horizon)?.label ?? p.horizon);
+      }
+      if (p.stopLossPct != null) {
+        Object.assign(patch, { stopLossOn: true, stopLossPct: String(p.stopLossPct) });
+        chips.push(`sell at −${p.stopLossPct}%`);
+      }
+      if (p.takeProfitPct != null) {
+        Object.assign(patch, { takeProfitOn: true, takeProfitPct: String(p.takeProfitPct) });
+        chips.push(`take profit at +${p.takeProfitPct}%`);
+      }
+      if (p.volatility != null) {
+        patch.volatility = p.volatility;
+        chips.push(`${p.volatility.toFixed(1)}× bumpy`);
+      }
+      set({
+        ...patch,
+        asking: false,
+        askedAs: chips,
+        amountError: null,
+        error: null,
+        askError: unmatchedAsset ? `Couldn't find "${unmatchedAsset}", so the asset wasn't changed.` : null,
+      });
+      await get().submit();
+    } catch (e) {
+      set({ asking: false, askError: friendlyError(e, "Couldn't read that. Try again.") });
+    }
   },
 
   clear: () => {
