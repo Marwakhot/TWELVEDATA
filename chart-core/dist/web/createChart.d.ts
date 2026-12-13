@@ -47,8 +47,10 @@ export interface ChartOptions {
         top: number;
         bottom: number;
     };
+    /** 'linear' (default) or 'log': on a log axis equal percentage moves take equal height. Needs prices above 0. */
+    priceScaleMode?: 'linear' | 'log';
 }
-export type UpdatableOptions = Pick<ChartOptions, 'style' | 'theme' | 'pricePrecision' | 'timeZone' | 'rightOffsetBars' | 'crosshair' | 'legend' | 'interactive' | 'bottomReserve' | 'priceMargins'>;
+export type UpdatableOptions = Pick<ChartOptions, 'style' | 'theme' | 'pricePrecision' | 'timeZone' | 'rightOffsetBars' | 'crosshair' | 'legend' | 'interactive' | 'bottomReserve' | 'priceMargins' | 'priceScaleMode'>;
 export interface ClickEvent {
     x: number;
     y: number;

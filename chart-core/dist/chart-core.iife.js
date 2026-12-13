@@ -67,6 +67,7 @@ var ChartCore = (() => {
     isOlderSnapshot: () => isOlderSnapshot,
     isValidBar: () => isValidBar,
     lightTheme: () => lightTheme,
+    logPriceTicks: () => logPriceTicks,
     movingAverage: () => movingAverage,
     niceStep: () => niceStep,
     pinchStep: () => pinchStep,
@@ -277,6 +278,34 @@ var ChartCore = (() => {
     }
     return { step, decimals, values };
   }
+  function logPriceTicks(low, high, priceToY, minGapPx = 30) {
+    if (!(low > 0) || !(high > low)) return { step: 1, decimals: 0, values: [] };
+    const candidates = /* @__PURE__ */ new Set();
+    for (let k = Math.floor(Math.log10(low)); k <= Math.ceil(Math.log10(high)); k++) {
+      const pow = Math.pow(10, k);
+      for (const m of [1, 2, 5]) candidates.add(Number((m * pow).toPrecision(12)));
+    }
+    if (high / low < 10) {
+      const span = Math.abs(priceToY(low) - priceToY(high));
+      const fine = priceTicks(low, high, span, minGapPx);
+      for (const v of fine.values) candidates.add(v);
+    }
+    const sorted = [...candidates].filter((v) => v >= low && v <= high).sort((a, b) => b - a);
+    const values = [];
+    let lastY = -Infinity;
+    for (const v of sorted) {
+      const y = priceToY(v);
+      if (y - lastY >= minGapPx) {
+        values.push(v);
+        lastY = y;
+      }
+    }
+    values.reverse();
+    let decimals = 0;
+    for (const v of values) decimals = Math.max(decimals, decimalsFor(v));
+    const step = values.length > 1 ? values[1] - values[0] : 1;
+    return { step, decimals, values };
+  }
   function formatPrice(v, decimals) {
     return v.toFixed(Math.max(0, Math.min(12, decimals)));
   }
@@ -341,13 +370,14 @@ var ChartCore = (() => {
   // src/core/scale/PriceScale.ts
   var PriceScale = class {
     constructor(opts = {}) {
-      var _a, _b;
+      var _a, _b, _c;
       this.s = {
         height: 0,
         min: 0,
         max: 1,
         marginTop: (_a = opts.marginTop) != null ? _a : 0.1,
-        marginBottom: (_b = opts.marginBottom) != null ? _b : 0.1
+        marginBottom: (_b = opts.marginBottom) != null ? _b : 0.1,
+        mode: (_c = opts.mode) != null ? _c : "linear"
       };
     }
     get height() {
@@ -358,6 +388,16 @@ var ChartCore = (() => {
     }
     get max() {
       return this.s.max;
+    }
+    get mode() {
+      return this.s.mode;
+    }
+    setMode(mode) {
+      this.s.mode = mode === "log" ? "log" : "linear";
+    }
+    /** The mode actually drawn: 'log' only when the whole range is above zero. */
+    effectiveMode() {
+      return this.s.mode === "log" && this.s.min > 0 ? "log" : "linear";
     }
     state() {
       return __spreadValues({}, this.s);
@@ -390,20 +430,34 @@ var ChartCore = (() => {
     autoscale(extent) {
       if (extent) this.setRange(extent.min, extent.max);
     }
+    toUnit(p) {
+      return this.effectiveMode() === "log" ? Math.log10(p) : p;
+    }
+    fromUnit(u) {
+      return this.effectiveMode() === "log" ? Math.pow(10, u) : u;
+    }
     priceToY(p) {
-      const { height, min, max, marginTop, marginBottom } = this.s;
+      const { height, marginTop, marginBottom } = this.s;
+      if (this.effectiveMode() === "log" && !(p > 0)) return NaN;
+      const min = this.toUnit(this.s.min);
+      const max = this.toUnit(this.s.max);
       const usable = height * (1 - marginTop - marginBottom);
-      return height * marginTop + (max - p) / (max - min) * usable;
+      return height * marginTop + (max - this.toUnit(p)) / (max - min) * usable;
     }
     yToPrice(y) {
-      const { height, min, max, marginTop, marginBottom } = this.s;
+      const { height, marginTop, marginBottom } = this.s;
+      const min = this.toUnit(this.s.min);
+      const max = this.toUnit(this.s.max);
       const usable = height * (1 - marginTop - marginBottom);
-      if (usable <= 0) return min;
-      return max - (y - height * marginTop) / usable * (max - min);
+      if (usable <= 0) return this.s.min;
+      return this.fromUnit(max - (y - height * marginTop) / usable * (max - min));
     }
     /** Price levels for grid lines and axis labels, spaced at least `minGapPx` apart. */
     ticks(minGapPx = 30) {
-      return priceTicks(this.yToPrice(this.s.height), this.yToPrice(0), this.s.height, minGapPx);
+      const low = this.yToPrice(this.s.height);
+      const high = this.yToPrice(0);
+      if (this.effectiveMode() === "log") return logPriceTicks(low, high, (p) => this.priceToY(p), minGapPx);
+      return priceTicks(low, high, this.s.height, minGapPx);
     }
   };
 
@@ -1895,6 +1949,7 @@ var ChartCore = (() => {
     let interactive = (_f = options.interactive) != null ? _f : true;
     let lastLayout = null;
     if (options.priceMargins) model.price.setMargins(options.priceMargins.top, options.priceMargins.bottom);
+    if (options.priceScaleMode) model.price.setMode(options.priceScaleMode);
     if (options.bottomReserve) model.frameOptions = __spreadProps(__spreadValues({}, model.frameOptions), { bottomReserve: options.bottomReserve });
     const listeners = {
       crosshair: /* @__PURE__ */ new Set(),
@@ -2113,6 +2168,7 @@ var ChartCore = (() => {
         if (o.legend !== void 0) legendOn = o.legend;
         if (o.interactive !== void 0) interactive = o.interactive;
         if (o.priceMargins) model.price.setMargins(o.priceMargins.top, o.priceMargins.bottom);
+        if (o.priceScaleMode) model.price.setMode(o.priceScaleMode);
         if (o.bottomReserve !== void 0) model.frameOptions = __spreadProps(__spreadValues({}, model.frameOptions), { bottomReserve: o.bottomReserve });
         if ("pricePrecision" in o) model.frameOptions = __spreadProps(__spreadValues({}, model.frameOptions), { pricePrecision: o.pricePrecision });
         invalidate();

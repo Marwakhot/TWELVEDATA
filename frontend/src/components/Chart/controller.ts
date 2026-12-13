@@ -233,6 +233,11 @@ export class ChartController {
     this.applyIndicators();
   }
 
+  /** Log price axis (equal % moves, equal height). The engine falls back to linear for prices at or below 0. */
+  setLogScale(on: boolean) {
+    this.chart.applyOptions({ priceScaleMode: on ? 'log' : 'linear' });
+  }
+
   /** Simple mode colours the area by direction (green up, red down). */
   setAreaTone(up: boolean) {
     if (up === this.areaUp) return;

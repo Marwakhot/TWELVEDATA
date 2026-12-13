@@ -48,11 +48,13 @@ export interface ChartOptions {
   bottomReserve?: number;
   /** Empty space above the highest and below the lowest visible price, as fractions of the height. */
   priceMargins?: { top: number; bottom: number };
+  /** 'linear' (default) or 'log': on a log axis equal percentage moves take equal height. Needs prices above 0. */
+  priceScaleMode?: 'linear' | 'log';
 }
 
 export type UpdatableOptions = Pick<
   ChartOptions,
-  'style' | 'theme' | 'pricePrecision' | 'timeZone' | 'rightOffsetBars' | 'crosshair' | 'legend' | 'interactive' | 'bottomReserve' | 'priceMargins'
+  'style' | 'theme' | 'pricePrecision' | 'timeZone' | 'rightOffsetBars' | 'crosshair' | 'legend' | 'interactive' | 'bottomReserve' | 'priceMargins' | 'priceScaleMode'
 >;
 
 export interface ClickEvent {
@@ -205,6 +207,7 @@ export function createChart(container: HTMLElement, options: ChartOptions): Char
   let interactive = options.interactive ?? true;
   let lastLayout: ChartLayout | null = null;
   if (options.priceMargins) model.price.setMargins(options.priceMargins.top, options.priceMargins.bottom);
+  if (options.priceScaleMode) model.price.setMode(options.priceScaleMode);
   if (options.bottomReserve) model.frameOptions = { ...model.frameOptions, bottomReserve: options.bottomReserve };
 
   const listeners: { [K in keyof ChartEvents]: Set<ChartEvents[K]> } = {
@@ -439,6 +442,7 @@ export function createChart(container: HTMLElement, options: ChartOptions): Char
       if (o.legend !== undefined) legendOn = o.legend;
       if (o.interactive !== undefined) interactive = o.interactive;
       if (o.priceMargins) model.price.setMargins(o.priceMargins.top, o.priceMargins.bottom);
+      if (o.priceScaleMode) model.price.setMode(o.priceScaleMode);
       if (o.bottomReserve !== undefined) model.frameOptions = { ...model.frameOptions, bottomReserve: o.bottomReserve };
       if ('pricePrecision' in o) model.frameOptions = { ...model.frameOptions, pricePrecision: o.pricePrecision };
       invalidate();

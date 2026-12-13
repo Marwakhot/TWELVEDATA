@@ -1,4 +1,4 @@
-import { priceTicks } from './priceTicks.js';
+import { logPriceTicks, priceTicks } from './priceTicks.js';
 export class PriceScale {
     constructor(opts = {}) {
         this.s = {
@@ -7,6 +7,7 @@ export class PriceScale {
             max: 1,
             marginTop: opts.marginTop ?? 0.1,
             marginBottom: opts.marginBottom ?? 0.1,
+            mode: opts.mode ?? 'linear',
         };
     }
     get height() {
@@ -17,6 +18,16 @@ export class PriceScale {
     }
     get max() {
         return this.s.max;
+    }
+    get mode() {
+        return this.s.mode;
+    }
+    setMode(mode) {
+        this.s.mode = mode === 'log' ? 'log' : 'linear';
+    }
+    /** The mode actually drawn: 'log' only when the whole range is above zero. */
+    effectiveMode() {
+        return this.s.mode === 'log' && this.s.min > 0 ? 'log' : 'linear';
     }
     state() {
         return { ...this.s };
@@ -52,22 +63,38 @@ export class PriceScale {
         if (extent)
             this.setRange(extent.min, extent.max);
     }
+    toUnit(p) {
+        return this.effectiveMode() === 'log' ? Math.log10(p) : p;
+    }
+    fromUnit(u) {
+        return this.effectiveMode() === 'log' ? Math.pow(10, u) : u;
+    }
     priceToY(p) {
-        const { height, min, max, marginTop, marginBottom } = this.s;
+        const { height, marginTop, marginBottom } = this.s;
+        if (this.effectiveMode() === 'log' && !(p > 0))
+            return NaN; // no y for a non-positive price on a log axis
+        const min = this.toUnit(this.s.min);
+        const max = this.toUnit(this.s.max);
         const usable = height * (1 - marginTop - marginBottom);
-        return height * marginTop + ((max - p) / (max - min)) * usable;
+        return height * marginTop + ((max - this.toUnit(p)) / (max - min)) * usable;
     }
     yToPrice(y) {
-        const { height, min, max, marginTop, marginBottom } = this.s;
+        const { height, marginTop, marginBottom } = this.s;
+        const min = this.toUnit(this.s.min);
+        const max = this.toUnit(this.s.max);
         const usable = height * (1 - marginTop - marginBottom);
         if (usable <= 0)
-            return min;
-        return max - ((y - height * marginTop) / usable) * (max - min);
+            return this.s.min;
+        return this.fromUnit(max - ((y - height * marginTop) / usable) * (max - min));
     }
     /** Price levels for grid lines and axis labels, spaced at least `minGapPx` apart. */
     ticks(minGapPx = 30) {
         // The visible price range is wider than [min, max] because of the margins.
-        return priceTicks(this.yToPrice(this.s.height), this.yToPrice(0), this.s.height, minGapPx);
+        const low = this.yToPrice(this.s.height);
+        const high = this.yToPrice(0);
+        if (this.effectiveMode() === 'log')
+            return logPriceTicks(low, high, (p) => this.priceToY(p), minGapPx);
+        return priceTicks(low, high, this.s.height, minGapPx);
     }
 }
 //# sourceMappingURL=PriceScale.js.map

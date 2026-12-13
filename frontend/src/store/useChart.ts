@@ -30,6 +30,8 @@ interface ChartState {
   atLiveEdge: boolean;
   showLevels: boolean;
   showMarkers: boolean;
+  /** Log price axis: equal % moves take equal height. Saved across visits. */
+  logScale: boolean;
   price: number | null;
   changePct: number | null;
   /** which period changePct covers ('24h' or '1h'), or null when unknown */
@@ -46,6 +48,7 @@ interface ChartState {
   setEventPop: (p: ChartState['eventPop']) => void;
   setShowLevels: (v: boolean) => void;
   setShowMarkers: (v: boolean) => void;
+  setLogScale: (v: boolean) => void;
   addIndicator: (kind: IndicatorKind, params?: number[]) => string | null;
   updateIndicator: (id: string, params: number[]) => string | null;
   removeIndicator: (id: string) => void;
@@ -95,6 +98,7 @@ export const useChart = create<ChartState>((set, get) => ({
   atLiveEdge: true,
   showLevels: load<boolean>('lmc.levels', true),
   showMarkers: true,
+  logScale: load<boolean>('lmc.log', false),
   price: null,
   changePct: null,
   changePeriod: null,
@@ -113,6 +117,10 @@ export const useChart = create<ChartState>((set, get) => ({
     set({ showLevels });
   },
   setShowMarkers: (showMarkers) => set({ showMarkers }),
+  setLogScale: (logScale) => {
+    save('lmc.log', logScale);
+    set({ logScale });
+  },
 
   addIndicator: (kind, params) => {
     try {

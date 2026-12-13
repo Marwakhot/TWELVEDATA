@@ -17,7 +17,7 @@ chart.on('crosshair', (e) => { /* e.bar, e.price, e.time, or null */ });
 chart.destroy();                              // removes canvas, listeners, observer, timers, frames
 ```
 
-Without a bundler, use the script-tag build (global `ChartCore`). It is 50.6 kB minified, 17.5 kB gzipped:
+Without a bundler, use the script-tag build (global `ChartCore`). It is 52.0 kB minified, 17.9 kB gzipped:
 
 ```html
 <script src="dist/chart-core.min.js"></script>

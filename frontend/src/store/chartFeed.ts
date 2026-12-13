@@ -123,6 +123,7 @@ function pushAll() {
   ctrl.setLevels(st.levels, mode, st.showLevels);
   ctrl.setEvents(st.events);
   ctrl.setMarkersVisible(st.showMarkers);
+  ctrl.setLogScale(st.logScale);
   ctrl.setDrawings(st.drawings);
   ctrl.setSelectedDrawing(st.selected?.id ?? null);
   ctrl.setTool(st.tool);
@@ -504,6 +505,7 @@ function syncStoresToChart(sendIndicators: () => void): (() => void)[] {
       if (s.tool !== prev.tool) ctrl.setTool(s.tool);
       if (s.showLevels !== prev.showLevels) ctrl.setLevels(practiceActive() ? null : s.levels, useMarket.getState().mode, s.showLevels);
       if (s.showMarkers !== prev.showMarkers) ctrl.setMarkersVisible(s.showMarkers);
+      if (s.logScale !== prev.logScale) ctrl.setLogScale(s.logScale);
     }),
 
     useScenario.subscribe((s, prev) => {

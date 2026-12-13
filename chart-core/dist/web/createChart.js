@@ -59,6 +59,8 @@ export function createChart(container, options) {
     let lastLayout = null;
     if (options.priceMargins)
         model.price.setMargins(options.priceMargins.top, options.priceMargins.bottom);
+    if (options.priceScaleMode)
+        model.price.setMode(options.priceScaleMode);
     if (options.bottomReserve)
         model.frameOptions = { ...model.frameOptions, bottomReserve: options.bottomReserve };
     const listeners = {
@@ -311,6 +313,8 @@ export function createChart(container, options) {
                 interactive = o.interactive;
             if (o.priceMargins)
                 model.price.setMargins(o.priceMargins.top, o.priceMargins.bottom);
+            if (o.priceScaleMode)
+                model.price.setMode(o.priceScaleMode);
             if (o.bottomReserve !== undefined)
                 model.frameOptions = { ...model.frameOptions, bottomReserve: o.bottomReserve };
             if ('pricePrecision' in o)

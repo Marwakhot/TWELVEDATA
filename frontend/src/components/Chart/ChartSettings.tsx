@@ -12,6 +12,8 @@ export function ChartSettings() {
   const showMarkers = useChart((s) => s.showMarkers);
   const setShowLevels = useChart((s) => s.setShowLevels);
   const setShowMarkers = useChart((s) => s.setShowMarkers);
+  const logScale = useChart((s) => s.logScale);
+  const setLogScale = useChart((s) => s.setLogScale);
   const showCone = useScenario((s) => s.showOnChart);
   const hasScenario = useScenario((s) => !!s.result);
   const setScenario = useScenario((s) => s.set);
@@ -32,6 +34,10 @@ export function ChartSettings() {
           <label className="switch-row">
             <input type="checkbox" checked={showMarkers} onChange={(e) => setShowMarkers(e.target.checked)} />
             <span>Story markers</span>
+          </label>
+          <label className="switch-row" title="Equal percentage moves take equal height. Best for long histories.">
+            <input type="checkbox" checked={logScale} onChange={(e) => setLogScale(e.target.checked)} />
+            <span>Log scale</span>
           </label>
           <label className={`switch-row${hasScenario ? '' : ' disabled'}`}>
             <input type="checkbox" checked={showCone} disabled={!hasScenario} onChange={(e) => setScenario({ showOnChart: e.target.checked })} />

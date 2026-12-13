@@ -4,6 +4,7 @@ import { socket } from './api/socket';
 import { ChartHeader } from './components/ChartHeader/ChartHeader';
 import { ChartView } from './components/Chart/ChartView';
 import { DrawingToolbar, TOOLS } from './components/DrawingToolbar/DrawingToolbar';
+import { Intro } from './components/Intro/Intro';
 import { Footer } from './components/Footer/Footer';
 import { ShortcutsHelp } from './components/Help/ShortcutsHelp';
 import { Tour, TOUR_DONE_KEY } from './components/Tour/Tour';
@@ -201,12 +202,16 @@ function MainApp({ view }: { view: 'dash' | 'app' | 'practice' | 'scenario' | 'd
 
 export default function App() {
   const route = useRoute();
-  if (route === 'agents') {
-    return (
-      <Suspense fallback={<div className="page-loading">Loading…</div>}>
-        <AgentsPage />
-      </Suspense>
-    );
-  }
-  return <MainApp view={route === 'scenario' || route === 'practice' || route === 'dash' || route === 'dev' ? route : 'app'} />;
+  return (
+    <>
+      <Intro />
+      {route === 'agents' ? (
+        <Suspense fallback={<div className="page-loading">Loading…</div>}>
+          <AgentsPage />
+        </Suspense>
+      ) : (
+        <MainApp view={route === 'scenario' || route === 'practice' || route === 'dash' || route === 'dev' ? route : 'app'} />
+      )}
+    </>
+  );
 }

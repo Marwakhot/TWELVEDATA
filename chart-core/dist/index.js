@@ -13,7 +13,7 @@ export { CandleStore } from './core/data/CandleStore.js';
 export { ChartModel, DEFAULT_MAX_BARS } from './core/ChartModel.js';
 export { TimeScale } from './core/scale/TimeScale.js';
 export { PriceScale } from './core/scale/PriceScale.js';
-export { priceTicks, niceStep, decimalsFor, formatPrice } from './core/scale/priceTicks.js';
+export { priceTicks, logPriceTicks, niceStep, decimalsFor, formatPrice } from './core/scale/priceTicks.js';
 export { timeTicks, formatDateTime } from './core/scale/timeTicks.js';
 export { computeFrame, computeLayout, visibleIndexRange } from './core/frame.js';
 export { LiveSync, findGaps, isOlderSnapshot } from './core/live/LiveSync.js';

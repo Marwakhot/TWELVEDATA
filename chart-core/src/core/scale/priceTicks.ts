@@ -40,6 +40,41 @@ export function priceTicks(low: number, high: number, heightPx: number, minGapPx
   return { step, decimals, values };
 }
 
+/**
+ * Ticks for a log axis. Candidates are 1, 2 and 5 times each power of ten in range; when the
+ * range is under one decade, a finer linear "nice" step is added so a short range still has labels.
+ * Then, from the top down, a candidate is kept only if it is at least `minGapPx` from the last
+ * kept one (on a log axis equal price steps are not equal pixel steps, so we measure in pixels).
+ */
+export function logPriceTicks(low: number, high: number, priceToY: (p: number) => number, minGapPx = 30): PriceTicks {
+  if (!(low > 0) || !(high > low)) return { step: 1, decimals: 0, values: [] };
+  const candidates = new Set<number>();
+  for (let k = Math.floor(Math.log10(low)); k <= Math.ceil(Math.log10(high)); k++) {
+    const pow = Math.pow(10, k);
+    for (const m of [1, 2, 5]) candidates.add(Number((m * pow).toPrecision(12)));
+  }
+  if (high / low < 10) {
+    const span = Math.abs(priceToY(low) - priceToY(high));
+    const fine = priceTicks(low, high, span, minGapPx);
+    for (const v of fine.values) candidates.add(v);
+  }
+  const sorted = [...candidates].filter((v) => v >= low && v <= high).sort((a, b) => b - a);
+  const values: number[] = [];
+  let lastY = -Infinity;
+  for (const v of sorted) {
+    const y = priceToY(v);
+    if (y - lastY >= minGapPx) {
+      values.push(v);
+      lastY = y;
+    }
+  }
+  values.reverse();
+  let decimals = 0;
+  for (const v of values) decimals = Math.max(decimals, decimalsFor(v));
+  const step = values.length > 1 ? values[1] - values[0] : 1;
+  return { step, decimals, values };
+}
+
 export function formatPrice(v: number, decimals: number): string {
   return v.toFixed(Math.max(0, Math.min(12, decimals)));
 }

@@ -16,10 +16,10 @@ TypeScript with no React in it.
 | | |
 |---|---|
 | Source | about 3,600 lines of TypeScript: core 1,680 · render 610 · overlays 410 · web 850 |
-| Built output | ES modules (`dist/index.js`, `tsc`), plus a script-tag bundle: `dist/chart-core.min.js` is 50.6 KB minified, 17.5 KB gzipped |
+| Built output | ES modules (`dist/index.js`, `tsc`), plus a script-tag bundle: `dist/chart-core.min.js` is 52.0 KB minified, 17.9 KB gzipped |
 | Runtime dependencies | none |
 | Build | `tsc` for the modules, then one esbuild command for the script-tag file (no config, no plugins). Vite is used only by the React app. |
-| Tests | 128 unit tests (vitest) and in-browser checks (Dev tab → Browser checks), including a 50× create/destroy leak check |
+| Tests | 135 unit tests (vitest) and in-browser checks (Dev tab → Browser checks), including a 50× create/destroy leak check |
 
 How to check it yourself:
 
@@ -206,7 +206,8 @@ An honest log of things that didn't work the first time.
 
 - **One price series per chart.** Indicator panes in the app are an overlay drawn into a
   reserved strip at the bottom (`bottomReserve`), not separate engine panes.
-- **No log scale and no closed-market compression.** Both would be options on the scales.
+- **No closed-market compression.** It would be an option on the time scale.
+- **Log scale** (`priceScaleMode: 'log'`) was added after review: the same mapping runs on log10(price) inside `PriceScale`, so nothing else changed. Ticks are 1/2/5 × 10^k (plus a finer step when the range spans less than one decade), filtered by pixel distance. If the visible range touches 0 or below, it draws linearly, because log is undefined there.
 - **Daylight saving.** Day and longer timeframes step in fixed 24 h units in UTC. A series that
   follows local midnight can show labels and gap hatching one hour off around a DST change.
 - **The Flutter port is designed for but not written.** §2 maps each part.
@@ -214,4 +215,4 @@ An honest log of things that didn't work the first time.
   the whole repo, not just `frontend/` (on Vercel, turn on "include files outside the root directory"). `npm run dev` and `npm run build` build chart-core first.
 - **Verification of the app:** the app has been tested against the live Twelve Data feed
   through the backend, as well as with generated candles in headless browsers.
-- **Bundle size:** 17.5 KB gzipped for the whole library (minified script-tag build).
+- **Bundle size:** 17.9 KB gzipped for the whole library (minified script-tag build).
