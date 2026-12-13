@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Openbell · chart-core dev</title>
+  <meta name="description" content="chart-core on its own: one script tag, no framework, no dependencies, on a simulated feed." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="scn-inner">
+    <div class="brand"><span>openbell <span class="hint" style="font-weight:600">/ dev</span></span></div>
+
+    <header class="scn-head">
+      <span class="scn-kick">Just for dev purposes</span>
+      <h1 class="disp">The chart engine, <span class="hl">on a broken feed</span></h1>
+      <p class="lede">
+        chart-core on a simulated market (no API key, no backend). Break the feed on purpose and watch what the engine decides for every
+        update. This page is plain HTML: one classic <code>&lt;script&gt;</code> tag for the library, no framework, no bundler, no npm.
+      </p>
+    </header>
+
+    <section class="card dev-card">
+      <div class="card-h"><div><h3>No dependencies</h3><p class="hint">Measured live in your browser from what this page actually loaded.</p></div></div>
+      <div class="deps" id="deps"></div>
+    </section>
+
+    <section class="card dev-card dev-controls">
+      <div class="dev-row">
+        <select class="select" id="symbol" aria-label="Symbol"></select>
+        <div class="seg" id="tf" role="group" aria-label="Timeframe"></div>
+        <div class="seg" id="style" role="group" aria-label="Chart style"></div>
+        <div class="seg" id="speed" role="group" aria-label="Feed speed"></div>
+        <div class="chips">
+          <button class="chip" title="Fit all bars (Home)" id="fit">Fit</button>
+          <button class="chip" title="Default zoom, follow live (double-click)" id="reset">Reset</button>
+          <button class="chip" id="theme">Dark chart</button>
+          <button class="chip" title="destroy() then createChart() again" id="recreate">Destroy / recreate</button>
+        </div>
+        <span class="dev-status live" id="status">Live</span>
+      </div>
+      <div class="dev-row">
+        <span class="card-title dev-label">FEATURES</span>
+        <div class="chips" id="features"></div>
+        <span class="card-title dev-label">CONE</span>
+        <div class="seg" id="horizon" role="group" aria-label="Projection horizon"></div>
+      </div>
+      <div class="dev-row">
+        <span class="card-title dev-label">FEED TESTS</span>
+        <div class="chips">
+          <button class="chip" data-act="dropConnection" title="Connection drops for 4 s; then reconnect, backfill, replay held updates">Drop connection</button>
+          <button class="chip" data-act="skipBars" title="The client misses 6 bars; the chart detects the gap">Skip 6 bars</button>
+          <button class="chip" data-act="duplicates" title="Re-send the last update 5 times">Duplicates ×5</button>
+          <button class="chip" data-act="outOfOrder" title="Re-send the last 6 updates oldest-first, after newer ones">Out-of-order ×6</button>
+          <button class="chip" data-act="badData" title="NaN, high below low, missing fields, null">Bad data ×5</button>
+          <button class="chip" data-act="burst" title="1,000 updates in one go">Burst ×1000</button>
+        </div>
+        <div class="chips">
+          <button class="chip on" id="seq" aria-pressed="true" title="Feed sends sequence numbers. Off: the chart falls back to its high/low/volume rule">Seq numbers</button>
+          <button class="chip on" id="fill" aria-pressed="true" title="Backfill gaps automatically when one is detected">Auto-backfill gaps</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="dev-grid">
+      <section class="card dev-chart-card">
+        <div class="dev-chart-wrap">
+          <div id="chart" class="dev-chart"></div>
+          <button class="btn btn-dark btn-sm dev-live" id="live" hidden>Go to live ›</button>
+          <div class="dev-empty" id="empty" hidden>Chart destroyed. Press “Destroy / recreate” again.</div>
+        </div>
+        <div class="dev-foot">
+          <span class="dev-mono" id="hover">Hover or tap the chart</span>
+          <span>Visible: <b id="range">–</b></span>
+          <span class="hint">Mouse: drag, wheel, double-click. Touch: drag, pinch, tap / long-press. Keys: arrows, + / −, Home, End.</span>
+        </div>
+      </section>
+      <aside class="dev-aside">
+        <section class="card dev-card">
+          <div class="card-title">HOW EACH UPDATE WAS TREATED</div>
+          <div class="dev-stats" id="stats"></div>
+        </section>
+        <section class="card dev-card dev-log-card">
+          <div class="card-title">EVENT LOG</div>
+          <ul class="dev-log" id="log"></ul>
+        </section>
+      </aside>
+    </div>
+
+    <section class="card dev-card">
+      <div class="card-h">
+        <div>
+          <h3>Browser checks</h3>
+          <p class="hint">
+            Pointer, pen, touch, wheel and keyboard input, overlays, resize, the plain <code>&lt;script&gt;</code> tag build, and a leak counter that
+            proves <code>destroy()</code> removes every listener, timer, frame and observer, also across 50 create/destroy cycles. Takes about 5 s;
+            keep the frame on screen while it runs (browsers pause animation in off-screen frames).
+          </p>
+        </div>
+        <button class="btn btn-dark btn-sm" id="runChecks">▶ Run checks</button>
+      </div>
+      <div id="checks" hidden>
+        <div class="dev-sandbox" id="sandbox"></div>
+        <p class="dev-verdict" id="verdict"></p>
+        <ul class="dev-results" id="results"></ul>
+      </div>
+    </section>
+
+    <section class="card dev-card">
+      <div class="card-h">
+        <div>
+          <h3>Renderer scenes</h3>
+          <p class="hint">
+            Drawn with the low-level pieces only (<code>CandleStore</code>, <code>TimeScale</code>, <code>PriceScale</code>, <code>computeFrame</code>,
+            <code>CanvasRenderer</code>), no <code>createChart()</code>: the data, scale math and rendering layers stand on their own.
+          </p>
+        </div>
+      </div>
+      <div class="dev-scenes" id="scenes"></div>
+    </section>
+
+    <section class="card dev-card">
+      <div class="card-h">
+        <div>
+          <h3>Smallest integration</h3>
+          <p class="hint">One element, one import, a few calls. No framework, no build step needed.</p>
+        </div>
+      </div>
+      <pre class="dev-code">import { createChart, INTERVALS } from 'chart-core';
+
+const chart = createChart(document.getElementById('chart'), { intervalMs: INTERVALS['1m'] });
+chart.setHistory(bars);              // history
+socket.onmessage = (m) => chart.update(JSON.parse(m.data));   // live
+// resizing: nothing to do, it follows its container (or call chart.resize(w, h))
+chart.destroy();                    // removes every listener, timer, frame and observer
+
+// No bundler? One classic tag, one global:
+// &lt;script src="chart-core.min.js"&gt;&lt;/script&gt;  ->  ChartCore.createChart(...)</pre>
+    </section>
+  </div>
+
+  <!-- The whole library: one file, one global (ChartCore). -->
+  <script src="chart-core.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

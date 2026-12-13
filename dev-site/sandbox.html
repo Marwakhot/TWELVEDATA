@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>body{margin:12px;background:#fff}#stage{width:800px;height:400px}</style>
+  <!-- Order matters: the leak counter patches listeners, timers, frames and ResizeObserver BEFORE the chart loads. -->
+  <script src="leak-counter.js"></script>
+  <script src="chart-core.min.js"></script>
+</head>
+<body>
+  <div id="stage"></div>
+  <script src="browser-checks.js"></script>
+</body>
+</html>
