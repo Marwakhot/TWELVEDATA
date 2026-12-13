@@ -45,7 +45,9 @@ export const useTourState = create<{
   focus: string | HTMLElement | null;
   caption: string | null;
   drawnId: string | null;
-}>(() => ({ focus: null, caption: null, drawnId: null }));
+  /** Set while the example waits for the person to press Next before its next action. */
+  gate: (() => void) | null;
+}>(() => ({ focus: null, caption: null, drawnId: null, gate: null }));
 
 // ---------------------------------------------------------------- helpers for the live examples
 
@@ -89,6 +91,27 @@ function spot(target: string | HTMLElement | null, caption?: string) {
 
 const say = (caption: string) => useTourState.setState({ caption });
 
+/** Pause the example until the person presses Next, so there's time to see what happened. */
+function waitNext(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(aborted());
+    useTourState.setState({
+      gate: () => {
+        useTourState.setState({ gate: null });
+        resolve();
+      },
+    });
+    signal.addEventListener(
+      'abort',
+      () => {
+        useTourState.setState({ gate: null });
+        reject(aborted());
+      },
+      { once: true },
+    );
+  });
+}
+
 /** Type into a React-controlled input one letter at a time, like a person. */
 async function typeInto(el: HTMLInputElement, text: string, signal: AbortSignal) {
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
@@ -96,7 +119,7 @@ async function typeInto(el: HTMLInputElement, text: string, signal: AbortSignal)
   setValue.call(el, '');
   el.dispatchEvent(new Event('input', { bubbles: true }));
   for (let k = 1; k <= text.length; k++) {
-    await sleep(85, signal);
+    await sleep(110, signal);
     setValue.call(el, text.slice(0, k));
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -112,18 +135,17 @@ const buttonWithText = (scope: string, text: string) =>
 
 // ---------------------------------------------------------------- the live examples
 
-/** Home: slide through each market's card, then back to the first. */
+/** Home: slide through each market's card, one per Next. */
 async function slideHomeCards(signal: AbortSignal) {
   const next = await waitFor(() => $<HTMLButtonElement>('[aria-label="Next market"]'), 6000, signal);
   if (!next) return;
-  await sleep(1400, signal);
-  for (let k = 0; k < 3 && !next.disabled; k++) {
+  say('One card per market. Press Next to slide.');
+  for (let k = 0; k < 3; k++) {
+    await waitNext(signal);
+    if (next.disabled) break;
     next.click();
-    say(`Sliding to the next market (${k + 2}): its live price, headline and latest events.`);
-    await sleep(1800, signal);
+    say(`Market ${k + 2}: live price and today’s story.`);
   }
-  document.querySelector<HTMLButtonElement>('.cv-dots button')?.click();
-  say('Back to the first market. Swipe or use the arrows to move through them.');
 }
 
 /** Charts: type a market into the search box, pick it, and show the chart change. */
@@ -132,7 +154,7 @@ async function searchAndSwitch(signal: AbortSignal) {
   if (m.symbol === 'ETH/USD') m.setSymbol('BTC/USD');
   const input = await waitFor(() => $<HTMLInputElement>('.search-input'), 6000, signal);
   if (!input) return;
-  await sleep(700, signal);
+  await sleep(800, signal);
   say('Typing “Ethereum”…');
   await typeInto(input, 'Ethereum', signal);
   const item = await waitFor(
@@ -141,13 +163,13 @@ async function searchAndSwitch(signal: AbortSignal) {
     signal,
   );
   if (!item) return;
-  spot('.search-pop', 'Results come back as you type. Picking Ethereum…');
-  await sleep(1300, signal);
+  spot('.search-pop', 'Here are the results. Next picks Ethereum.');
+  await waitNext(signal);
   item.click();
   await sleep(300, signal);
-  spot('.chart-area', 'See, the chart changed to Ethereum, with its own live prices.');
-  await sleep(3200, signal);
-  spot('.chart-header .ch-left', 'The name and live price changed too.');
+  spot('.chart-area', 'The chart changed to Ethereum.');
+  await waitNext(signal);
+  spot('.chart-header .ch-left', 'Its live price, right here.');
 }
 
 /** Charts: click 1H, show the chart, then 1M and watch the live candle move. */
@@ -158,17 +180,17 @@ async function switchTimeframes(signal: AbortSignal) {
     else useMarket.getState().setTf(tf);
   };
   await waitFor(() => $('.tf-seg'), 6000, signal);
-  await sleep(900, signal);
-  say(`Clicking ${TF_LABEL['1h']}: one candle per hour.`);
+  say(`Next clicks ${TF_LABEL['1h']}.`);
+  await waitNext(signal);
   click('1h');
-  await sleep(600, signal);
-  spot('.chart-area', 'Each candle is now an hour: you see the bigger trend over days.');
-  await sleep(3200, signal);
-  spot('.tf-seg', `Now ${TF_LABEL['1m']}: one candle per minute.`);
-  await sleep(900, signal);
+  await sleep(400, signal);
+  spot('.chart-area', '1 candle = 1 hour. You see the bigger trend.');
+  await waitNext(signal);
+  spot('.tf-seg', `Next clicks ${TF_LABEL['1m']}.`);
+  await waitNext(signal);
   click('1m');
-  await sleep(600, signal);
-  spot('.chart-area', 'Look at the newest candle on the right: it moves with every live price.');
+  await sleep(400, signal);
+  spot('.chart-area', '1 candle = 1 minute. Watch the last one move live.');
 }
 
 /** Draw a trend line with the Pro toolbar's own tool: pick it, then press, drag and release. */
@@ -180,9 +202,9 @@ async function drawWithTool(signal: AbortSignal): Promise<Cleanup | void> {
   if (!host || !ready) return;
   await sleep(400, signal);
   const before = new Set(useChart.getState().drawings.map((d) => d.id));
-  spot('.toolbar', 'Picking the Trend line tool…');
+  spot('.toolbar', 'Trend line tool, picked.');
   useChart.getState().setTool('trendline');
-  await sleep(1200, signal);
+  await waitNext(signal);
   spot('.main', 'Dragging across the chart…');
   const r = host.getBoundingClientRect();
   const a = { x: r.left + r.width * 0.3, y: r.top + r.height * 0.62 };
@@ -204,7 +226,7 @@ async function drawWithTool(signal: AbortSignal): Promise<Cleanup | void> {
   fire('pointerdown', a);
   const n = 28;
   for (let k = 1; k <= n; k++) {
-    await sleep(35, signal);
+    await sleep(60, signal);
     fire('pointermove', { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
   }
   fire('pointerup', b);
@@ -212,7 +234,7 @@ async function drawWithTool(signal: AbortSignal): Promise<Cleanup | void> {
   if (useChart.getState().tool) useChart.getState().setTool(null);
   if (!d) return;
   useTourState.setState({ drawnId: d.id });
-  say('Saved. The app checks the line against the live price.');
+  say('Saved, and checked against the live price.');
   return () => {
     void api.deleteDrawing(d.id).catch(() => {});
     useChart.setState((s) => ({ drawings: s.drawings.filter((x) => x.id !== d.id), selected: null }));
@@ -251,7 +273,7 @@ async function agentDraws(signal: AbortSignal): Promise<Cleanup | void> {
   };
 }
 
-/** Practice: pick a famous moment, play the replay, guess, and see the reveal. */
+/** Practice: pick a famous moment, play the replay, guess, and see the reveal. One action per Next. */
 async function practiceRound(signal: AbortSignal) {
   const p = usePractice.getState();
   if (p.active) p.exit();
@@ -261,36 +283,34 @@ async function practiceRound(signal: AbortSignal) {
     return s && s.options.length > 1 ? s : null;
   }, 8000, signal);
   if (!select) return;
-  spot('.side-card.practice', 'Choosing a famous moment…');
-  await sleep(1000, signal);
+  spot('.side-card.practice', 'Next picks a famous moment.');
+  await waitNext(signal);
   const famous = [...select.options].find((o) => /covid|ftx|merge/i.test(o.text)) ?? select.options[1];
   chooseOption(select, famous.value);
-  say(`“${famous.text}”. Replaying it…`);
-  await sleep(900, signal);
+  await sleep(500, signal);
   buttonWithText('.pr-story', 'Replay')?.click();
   if (!(await waitFor(() => usePractice.getState().active, 10000, signal))) return;
-  await sleep(600, signal);
+  await sleep(500, signal);
 
-  spot('.chart-area', 'This is real history, with the future hidden. Playing it forward…');
-  const fastest = [...document.querySelectorAll<HTMLButtonElement>('.pr-controls .seg button')].pop();
-  fastest?.click();
+  spot('.chart-area', `“${famous.text}”. The future is hidden. Next plays it.`);
+  await waitNext(signal);
   $<HTMLButtonElement>('.pr-play')?.click();
-  await sleep(5000, signal);
+  say('Playing the real candles…');
+  await sleep(4000, signal);
   if (usePractice.getState().playing) $<HTMLButtonElement>('.pr-play')?.click();
 
   const up = await waitFor(() => $<HTMLButtonElement>('.practice-guess .btn-up:not(:disabled)'), 6000, signal);
   if (!up) return;
-  spot('.practice-guess', 'Paused. Up or down over the next 10 candles? Guessing Up…');
-  await sleep(1800, signal);
+  spot('.practice-guess', 'Paused. Up or down? Next guesses Up.');
+  await waitNext(signal);
   up.click();
   spot('.chart-area', 'Revealing what really happened…');
   const res = await waitFor(() => $('.practice-result'), 15000, signal);
   if (!res) return;
-  const right = res.classList.contains('win');
-  spot('.practice-result', right ? 'Right! The real candles went up, so we scored points.' : 'Wrong this time: the real candles did not go up. The card explains why.');
+  spot('.practice-result', res.classList.contains('win') ? 'Right! It went up.' : 'Wrong: it didn’t go up.');
 }
 
-/** Scenario Lab: type a question in the box (or use the form), then scroll through the answer. */
+/** Scenario Lab: type a question in the box (or use the form), then walk down the answer. */
 async function scenarioRun(signal: AbortSignal) {
   await waitFor(() => useScenario.getState().askEnabled !== null, 6000, signal);
   const input = useScenario.getState().askEnabled ? await waitFor(() => $<HTMLInputElement>('#scn-ask-in'), 4000, signal) : null;
@@ -298,13 +318,14 @@ async function scenarioRun(signal: AbortSignal) {
   if (input) {
     spot('.scn-ask', 'Typing a question…');
     await sleep(700, signal);
-    await typeInto(input, 'What if I put 1,000 dirhams in Bitcoin for a week?', signal);
-    await sleep(500, signal);
+    await typeInto(input, '1,000 dirhams in Bitcoin for a week?', signal);
+    say('Next sends it.');
+    await waitNext(signal);
     $<HTMLButtonElement>('.scn-ask-row button[type="submit"]')?.click();
-    say('Reading the question and running the simulation…');
+    say('Running thousands of futures…');
   } else {
-    spot('.scn-build', 'Filling in the form: AED 1,000 in Bitcoin for a week…');
-    await sleep(800, signal);
+    spot('.scn-build', 'Next runs AED 1,000 in Bitcoin, 1 week.');
+    await waitNext(signal);
     useScenario.getState().tryExample();
   }
   const done = await waitFor(() => {
@@ -313,36 +334,36 @@ async function scenarioRun(signal: AbortSignal) {
   }, 20000, signal);
   if (!done) return;
   if (input) {
-    spot('.scn-ask', 'Here is how the question was read. Below, the AI explains the result in plain words.');
-    await sleep(3500, signal);
+    spot('.scn-ask', 'How it read your question, plus an AI summary.');
+    await waitNext(signal);
   }
   const sections = [...document.querySelectorAll<HTMLElement>('.scn-main > *')].filter((el) => el.offsetHeight > 40);
-  const words = ['The range of outcomes', 'Every dot is one possible future', 'What it means, in plain words', 'More detail'];
+  const words = ['The range of outcomes.', 'Each dot is one possible future.', 'What it means, in plain words.', 'More detail.'];
   for (let k = 0; k < sections.length; k++) {
-    spot(sections[k], `${words[Math.min(k, words.length - 1)]}. Scrolling down…`);
-    await sleep(2600, signal);
+    spot(sections[k], words[Math.min(k, words.length - 1)]);
+    if (k < sections.length - 1) await waitNext(signal);
   }
-  say('That’s everything that happened here: one question, thousands of possible futures from real recent prices.');
 }
 
-/** Dev: the features board, a broken feed, and the event log. */
+/** Dev: the features board, a broken feed, and the event log. One action per Next. */
 async function devTour(signal: AbortSignal) {
   const sma = await waitFor(() => buttonWithText('.dev-controls', 'SMA 20'), 8000, signal);
   if (!sma) return;
-  spot('.dev-controls', 'The features board: switch what the engine draws. Turning on SMA 20…');
-  await sleep(1400, signal);
+  spot('.dev-controls', 'The features board. Next turns on SMA 20.');
+  await waitNext(signal);
   sma.click();
-  await sleep(1600, signal);
-  say('Now a feed test: the client misses 6 bars…');
-  await sleep(900, signal);
+  spot('.dev-chart-card', 'SMA 20 is on the chart.');
+  await waitNext(signal);
+  spot('.dev-controls', 'Next makes the feed miss 6 bars.');
+  await waitNext(signal);
   $<HTMLButtonElement>('.dev-controls button[title*="misses 6 bars"]')?.click();
-  spot('.dev-chart-card', 'The engine finds the gap and shades it, instead of drawing a fake line across it.');
-  await sleep(3200, signal);
-  spot('.dev-controls', 'Sending bad data: NaN prices, high below low…');
-  await sleep(900, signal);
+  spot('.dev-chart-card', 'The gap is found and shaded.');
+  await waitNext(signal);
+  spot('.dev-controls', 'Next sends bad data.');
+  await waitNext(signal);
   $<HTMLButtonElement>('.dev-controls button[title*="NaN"]')?.click();
-  await sleep(700, signal);
-  spot('.dev-log-card', 'The event log: every update, and what the engine decided. The bad ones were rejected.');
+  await sleep(500, signal);
+  spot('.dev-log-card', 'The event log: bad data rejected.');
 }
 
 // ---------------------------------------------------------------- the steps
@@ -352,15 +373,15 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'welcome',
     route: '/home',
     title: 'Welcome to Openbell',
-    body: 'Live market charts that explain themselves. In this tour you’ll watch every feature being used for real, on live prices. Sit back: it types, clicks and scrolls for you. Everything goes back how it was at the end.',
+    body: 'Watch every feature work on live prices. Press Next to go on.',
   },
   {
     id: 'home',
     route: '/home',
     target: '.band-main',
     run: slideHomeCards,
-    title: 'Your latest market news, right here',
-    body: 'Home is your news at a glance: one card per market with its live price, a plain-English headline and what just happened. Watch the cards slide.',
+    title: 'Your news, right here',
+    body: 'Your latest market news, at a glance.',
   },
   {
     id: 'header',
@@ -368,8 +389,8 @@ export const TOUR_STEPS: TourStep[] = [
     target: '.chart-header .ch-left',
     run: () => useMarket.getState().setSymbol('BTC/USD'),
     live: 'price',
-    title: 'Live prices, as they happen',
-    body: 'This is the Charts view, on Bitcoin, which trades around the clock. The price is coming in live right now. Watch it change.',
+    title: 'Live prices',
+    body: 'Bitcoin, live. Watch the price change.',
   },
   {
     id: 'search',
@@ -378,7 +399,7 @@ export const TOUR_STEPS: TourStep[] = [
     run: searchAndSwitch,
     live: 'price',
     title: 'Find any market',
-    body: 'Type a coin, currency pair or stock by name or ticker, and pick it.',
+    body: 'Type any coin, stock or currency.',
     placement: 'bottom',
   },
   {
@@ -387,8 +408,8 @@ export const TOUR_STEPS: TourStep[] = [
     target: '.tf-seg',
     run: switchTimeframes,
     live: 'price',
-    title: 'Pick a timeframe',
-    body: 'Each candle can cover a minute, an hour, up to a day. Short timeframes show detail; long ones show the trend.',
+    title: 'Timeframes',
+    body: 'How much time each candle covers.',
     keys: '1 – 6',
   },
   {
@@ -396,8 +417,8 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/app',
     target: '.chart-area',
     live: 'levels',
-    title: 'Floors and ceilings, found for you',
-    body: 'Drag to move through time, scroll or pinch to zoom, hover to read any candle. The chart finds the prices where the market keeps turning:',
+    title: 'Floors and ceilings',
+    body: 'Prices where the market keeps turning:',
     keys: 'Double-click to reset',
     placement: 'left',
     pad: 4,
@@ -407,8 +428,8 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/app',
     target: '.summary-bar',
     live: 'summary',
-    title: 'What is happening, in one line',
-    body: 'A plain-English summary of this chart, rewritten as new candles close. Right now it says:',
+    title: 'One-line summary',
+    body: 'The chart in one line, kept up to date:',
   },
   {
     id: 'mode',
@@ -416,7 +437,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: '[aria-label="Chart mode"]',
     run: () => useMarket.getState().setMode('pro'),
     title: 'Simple or Pro',
-    body: 'Simple keeps things clean. We just switched to Pro, which adds drawing tools and indicators.',
+    body: 'Pro is on: drawing tools and indicators.',
     keys: 'P',
     placement: 'bottom',
   },
@@ -427,7 +448,7 @@ export const TOUR_STEPS: TourStep[] = [
     run: drawWithTool,
     live: 'userdraw',
     title: 'Draw with the tools',
-    body: 'Watch the Trend line tool being used, just like you would with a mouse. The line snaps to real candles and is saved. It is removed when you move on.',
+    body: 'Drawn with the Trend line tool.',
     keys: 'T  ·  L  ·  Z  ·  M  ·  N',
     placement: 'bottom',
     pad: 0,
@@ -438,8 +459,8 @@ export const TOUR_STEPS: TourStep[] = [
     target: '.chart-area',
     run: agentDraws,
     live: 'drawing',
-    title: 'AI agents draw on the same chart',
-    body: 'Agents use this chart through our API. Our tour agent just marked the nearest level it detected, and the line arrived live for everyone watching. It is removed when you move on.',
+    title: 'AI agents draw too',
+    body: 'An AI agent just marked a level, live.',
     placement: 'left',
     pad: 4,
   },
@@ -449,8 +470,8 @@ export const TOUR_STEPS: TourStep[] = [
     target: '.side-card.practice',
     run: practiceRound,
     live: 'practice',
-    title: 'Practice on famous moments',
-    body: 'Replay a real moment from the past with the future hidden, guess up or down, then see what really happened.',
+    title: 'Practice',
+    body: 'Replay a real moment. Guess what came next.',
     placement: 'left',
   },
   {
@@ -459,16 +480,16 @@ export const TOUR_STEPS: TourStep[] = [
     target: '.scn-head',
     run: scenarioRun,
     live: 'scenario',
-    title: 'What could happen to your money',
-    body: 'Ask a question in plain words. The Scenario Lab replays how the price has really moved recently, thousands of times over, to show the whole range of outcomes.',
+    title: 'Scenario Lab',
+    body: 'Ask what could happen to your money.',
     placement: 'bottom',
   },
   {
     id: 'command',
     route: '/app',
     target: '.cmd-btn',
-    title: 'Do anything from the keyboard',
-    body: 'The command bar jumps to a market, a timeframe or a view in a few keystrokes.',
+    title: 'Command bar',
+    body: 'Jump anywhere in a few keys.',
     keys: 'Ctrl K  ·  ⌘K',
     placement: 'bottom',
   },
@@ -477,14 +498,14 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/dev',
     target: '.dev-controls',
     run: devTour,
-    title: 'For developers: the engine under stress',
-    body: 'The Dev tab is the one place with a made-up feed, on purpose: it breaks the data to prove the chart engine copes.',
+    title: 'Dev: engine stress test',
+    body: 'A test feed we break on purpose.',
     placement: 'bottom',
   },
   {
     id: 'done',
     route: '/app',
     title: 'You’re all set',
-    body: 'That’s the tour. Your market, timeframe and mode are back how you had them. Take it again any time from the button at the bottom of the page. Nothing you do here can cost you money.',
+    body: 'All back how it was. Replay the tour from the bottom of the page.',
   },
 ];

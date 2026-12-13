@@ -2823,9 +2823,9 @@ span.switch {
 .tour-caption {
   margin: 10px 0 0;
   padding-left: 10px;
-  border-left: 2px solid var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
+  border-left: 3px solid var(--text);
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.45;
   color: var(--text);
   animation: tourStep 320ms var(--ease) both;

@@ -89,15 +89,23 @@ function placeCard(b: Box, cw: number, ch: number, pref: Placement, centred: boo
   const order: Exclude<Side, 'center'>[] = ['bottom', 'top', 'right', 'left'];
   const side: Exclude<Side, 'center'> =
     pref !== 'auto' && fits(pref) ? pref : order.find(fits) ?? order.reduce((a, s) => (room[s] > room[a] ? s : a), 'bottom' as Exclude<Side, 'center'>);
-  // A big target with no room anywhere: float the card inside it, at the bottom.
+  // A big target with no room anywhere: use the screen corner that covers the least of it.
   const inside = !fits(side);
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
   let left: number;
   let top: number;
   if (inside) {
-    left = clamp(b.x + b.w / 2 - cw / 2, EDGE, W - cw - EDGE);
-    top = clamp(b.y + b.h - ch - 20, EDGE, H - ch - EDGE);
-    return { left, top, side: 'center', arrow: 0 };
+    const topMin = Math.min(76, H - ch - EDGE); // below the top bar when there's room
+    const corners = [
+      { left: W - cw - EDGE, top: H - ch - EDGE },
+      { left: EDGE, top: H - ch - EDGE },
+      { left: W - cw - EDGE, top: topMin },
+      { left: EDGE, top: topMin },
+    ];
+    const overlap = (c: { left: number; top: number }) =>
+      Math.max(0, Math.min(c.left + cw, b.x + b.w) - Math.max(c.left, b.x)) * Math.max(0, Math.min(c.top + ch, b.y + b.h) - Math.max(c.top, b.y));
+    const best = corners.reduce((a, c) => (overlap(c) < overlap(a) ? c : a));
+    return { ...best, side: 'center', arrow: 0 };
   }
   if (side === 'top' || side === 'bottom') {
     left = clamp(b.x + b.w / 2 - cw / 2, EDGE, W - cw - EDGE);
@@ -150,7 +158,7 @@ export function Tour() {
       if (m.tf !== b.tf) m.setTf(b.tf);
       if (m.mode !== b.mode) m.setMode(b.mode);
       if (!onPath('/app')) navigate('/app');
-      useTourState.setState({ focus: null, caption: null, drawnId: null });
+      useTourState.setState({ focus: null, caption: null, drawnId: null, gate: null });
       setLeaving(true);
       window.setTimeout(
         () => {
@@ -163,6 +171,9 @@ export function Tour() {
     [setTourOpen],
   );
   const next = useCallback(() => {
+    // Inside a step, Next first moves its example on to the next action.
+    const gate = useTourState.getState().gate;
+    if (gate) return gate();
     dir.current = 1;
     if (last) close(true);
     else setI((n) => n + 1);
@@ -179,7 +190,7 @@ export function Tour() {
     let cancelled = false;
     let cleanup: (() => void) | void;
     const ctl = new AbortController();
-    useTourState.setState({ focus: null, caption: null, drawnId: null });
+    useTourState.setState({ focus: null, caption: null, drawnId: null, gate: null });
     if (step.route && !onPath(step.route)) navigate(step.route);
     nextRef.current?.focus({ preventScroll: true });
     void (async () => {
