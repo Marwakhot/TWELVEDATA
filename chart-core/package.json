@@ -1,0 +1,37 @@
+{
+  "name": "chart-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small, framework-free candlestick chart engine: data store, scale math, canvas renderer.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && npm run build:script",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json",
+    "build:script": "esbuild src/index.ts --bundle --format=iife --global-name=ChartCore --target=es2017 --outfile=dist/chart-core.iife.js --log-level=warning && esbuild src/index.ts --bundle --format=iife --global-name=ChartCore --target=es2017 --minify --outfile=dist/chart-core.min.js --log-level=warning"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./script": "./dist/chart-core.min.js",
+    "./script/debug": "./dist/chart-core.iife.js"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "unpkg": "dist/chart-core.min.js",
+  "dependencies": {
+    "live-market-charts-frontend": "file:../frontend"
+  }
+}

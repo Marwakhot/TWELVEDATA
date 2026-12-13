@@ -1,0 +1,137 @@
+// Scenario Lab: form, result, live updates (WS scenario:watch), "show on chart".
+import { create } from 'zustand';
+import { api, friendlyError } from '../api/rest';
+import { socket } from '../api/socket';
+import type { Horizon, ScenarioParams, ScenarioResult } from '../api/types';
+import { DEFAULT_CURRENCY } from '../config';
+import { useMarket } from './useMarket';
+
+export const HORIZONS: { value: Horizon; label: string; short: string }[] = [
+  { value: '1h', label: '1 hour', short: '1H' },
+  { value: '1d', label: '1 day', short: '1D' },
+  { value: '1w', label: '1 week', short: '1W' },
+  { value: '1m', label: '1 month', short: '1M' },
+];
+
+export const CURRENCIES = ['AED', 'USD'];
+
+type Editable =
+  | 'amount'
+  | 'currency'
+  | 'symbol'
+  | 'horizon'
+  | 'stopLossOn'
+  | 'stopLossPct'
+  | 'takeProfitOn'
+  | 'takeProfitPct'
+  | 'volatility'
+  | 'showOnChart';
+
+interface ScenarioState {
+  amount: string;
+  currency: string;
+  symbol: string | null; // null = follow the chart symbol
+  horizon: Horizon;
+  stopLossOn: boolean;
+  stopLossPct: string;
+  takeProfitOn: boolean;
+  takeProfitPct: string;
+  /** Multiplier on recent volatility: 1 = as it has been. */
+  volatility: number;
+  /** Kept between runs so moving a slider changes the answer, not the dice. */
+  seed: number | null;
+  amountError: string | null;
+  loading: boolean;
+  error: string | null;
+  result: ScenarioResult | null;
+  /** bumps on each fresh result, so the dot grid animates; quiet re-runs (sliders) don't bump it */
+  revealId: number;
+  showOnChart: boolean;
+  set: (patch: Partial<Pick<ScenarioState, Editable>>) => void;
+  submit: (opts?: { quiet?: boolean }) => Promise<void>;
+  tryExample: () => void;
+  clear: () => void;
+}
+
+let runId = 0;
+
+export const useScenario = create<ScenarioState>((set, get) => ({
+  amount: '1000',
+  currency: CURRENCIES.includes(DEFAULT_CURRENCY) ? DEFAULT_CURRENCY : 'AED',
+  symbol: null,
+  horizon: '1w',
+  stopLossOn: false,
+  stopLossPct: '10',
+  takeProfitOn: false,
+  takeProfitPct: '20',
+  volatility: 1,
+  seed: null,
+  amountError: null,
+  loading: false,
+  error: null,
+  result: null,
+  revealId: 0,
+  showOnChart: true,
+
+  set: (patch) => set({ ...patch, ...(patch.amount !== undefined ? { amountError: null } : {}) }),
+
+  submit: async (opts) => {
+    const s = get();
+    const amount = Number(String(s.amount).replace(/,/g, ''));
+    if (!s.amount.trim()) return set({ amountError: 'Enter an amount.' });
+    if (!Number.isFinite(amount) || amount <= 0) return set({ amountError: 'Enter a number above 0.' });
+    if (amount > 1e12) return set({ amountError: 'That amount is too large.' });
+    const sl = Number(s.stopLossPct);
+    if (s.stopLossOn && !(sl > 0 && sl < 99)) return set({ error: 'The safety rule needs a percentage between 1 and 98.' });
+    const tp = Number(s.takeProfitPct);
+    if (s.takeProfitOn && !(tp > 0 && tp <= 10_000)) return set({ error: 'The take-profit rule needs a percentage above 0.' });
+    const symbol = s.symbol ?? useMarket.getState().symbol;
+    const params: ScenarioParams = {
+      symbol,
+      amount,
+      currency: s.currency,
+      horizon: s.horizon,
+      ...(s.stopLossOn ? { stopLossPct: sl } : {}),
+      ...(s.takeProfitOn ? { takeProfitPct: tp } : {}),
+      ...(Math.abs(s.volatility - 1) > 0.001 ? { volatilityOverride: s.volatility } : {}),
+      ...(s.seed != null ? { seed: s.seed } : {}),
+    };
+    const id = ++runId;
+    set({ loading: true, error: null, amountError: null });
+    try {
+      const result = await api.scenario(params);
+      if (id !== runId) return; // a newer run started meanwhile
+      set((st) => ({
+        loading: false,
+        result,
+        seed: result.seed,
+        revealId: opts?.quiet && st.result ? st.revealId : st.revealId + 1,
+      }));
+      // Same seed on the server so live updates change with the market, not with random noise.
+      socket.watchScenario({ ...params, seed: result.seed });
+    } catch (e) {
+      if (id !== runId) return;
+      set({ loading: false, error: friendlyError(e, "Couldn't run the scenario. Try again.") });
+    }
+  },
+
+  tryExample: () => {
+    set({ amount: '1000', currency: 'AED', symbol: 'BTC/USD', horizon: '1w', amountError: null, error: null });
+    void get().submit();
+  },
+
+  clear: () => {
+    socket.unwatchScenario();
+    set({ result: null, error: null, seed: null });
+  },
+}));
+
+/** Live scenario updates from the socket. Returns cleanup. */
+export function startScenarioFeed(): () => void {
+  return socket.on('scenario', (m) => {
+    const cur = useScenario.getState().result;
+    if (!cur || cur.input.symbol !== m.input.symbol) return;
+    const { type: _t, ...result } = m;
+    useScenario.setState({ result: result as ScenarioResult });
+  });
+}

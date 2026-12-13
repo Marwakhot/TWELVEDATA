@@ -1,0 +1,6 @@
+{
+  "// why": "Type-checks src/core WITHOUT the DOM library. If anything in the core touches window, document or canvas, this fails. That is what keeps the core portable (Flutter, server, workers).",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2020"], "noEmit": true, "types": [] },
+  "include": ["src/core"]
+}
