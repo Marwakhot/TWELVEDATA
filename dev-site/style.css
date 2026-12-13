@@ -1,6 +1,7 @@
 /* Openbell · chart-core dev page. Plain CSS, no framework. */
 :root{--bg:#ebe9e5;--glass:rgba(255,255,255,.62);--fill:rgba(18,18,18,.045);--border:rgba(18,18,18,.08);--divider:rgba(18,18,18,.06);--text:#121212;--text-2:#4a4743;--muted:#9a958f;--label:#7d7973;--up:#2f8f5b;--down:#cf5536;--up-tint:rgba(47,143,91,.1);--down-tint:rgba(207,85,54,.1);--warn-tint:rgba(194,122,20,.1);--warn-text:#9a5f0c;--code-bg:rgba(255,255,255,.6);--radius:26px;--radius-sm:14px;--shadow:0 1px 0 rgba(255,255,255,.8) inset,0 10px 30px rgba(60,40,20,.05);--ease:cubic-bezier(.2,.7,.2,1);--t:220ms;--font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,select{font:inherit;cursor:pointer;background:none;border:0;color:inherit}
 button:disabled{opacity:.5;cursor:default}
